@@ -1,0 +1,30 @@
+{
+    "name": "nwidart/studentsandparents",
+    "description": "",
+    "authors": [
+        {
+            "name": "Nicolas Widart",
+            "email": "n.widart@gmail.com"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [],
+            "aliases": {
+
+            }
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\StudentsAndParents\\": "app/",
+            "Modules\\StudentsAndParents\\Database\\Factories\\": "database/factories/",
+            "Modules\\StudentsAndParents\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\StudentsAndParents\\Tests\\": "tests/"
+        }
+    }
+}

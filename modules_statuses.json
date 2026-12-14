@@ -1,0 +1,9 @@
+{
+    "Shared": true,
+    "Notifications": true,
+    "Referrals": true,
+    "Admin": true,
+    "Teachers": true,
+    "StudentsAndParents": true,
+    "Auth": true
+}
