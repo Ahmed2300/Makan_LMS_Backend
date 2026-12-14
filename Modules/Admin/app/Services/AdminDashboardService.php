@@ -17,14 +17,22 @@ class AdminDashboardService
 
     public function stats(): array
     {
+        $row = DB::selectOne(
+            'SELECT
+                (SELECT COUNT(*) FROM students WHERE deleted_at IS NULL) AS students_count,
+                (SELECT COUNT(*) FROM teachers WHERE deleted_at IS NULL) AS teachers_count,
+                (SELECT COUNT(*) FROM parents WHERE deleted_at IS NULL) AS parents_count,
+                (SELECT COUNT(*) FROM agents WHERE deleted_at IS NULL) AS agents_count,
+                (SELECT COUNT(*) FROM approval_requests WHERE status = ?) AS pending_approvals_count',
+            [ApprovalStatus::PendingApproval->value]
+        );
+
         return [
-            'students_count' => DB::table('students')->whereNull('deleted_at')->count(),
-            'teachers_count' => DB::table('teachers')->whereNull('deleted_at')->count(),
-            'parents_count' => DB::table('parents')->whereNull('deleted_at')->count(),
-            'agents_count' => DB::table('agents')->whereNull('deleted_at')->count(),
-            'pending_approvals_count' => DB::table('approval_requests')
-                ->where('status', ApprovalStatus::PendingApproval->value)
-                ->count(),
+            'students_count' => (int) $row->students_count,
+            'teachers_count' => (int) $row->teachers_count,
+            'parents_count' => (int) $row->parents_count,
+            'agents_count' => (int) $row->agents_count,
+            'pending_approvals_count' => (int) $row->pending_approvals_count,
         ];
     }
 

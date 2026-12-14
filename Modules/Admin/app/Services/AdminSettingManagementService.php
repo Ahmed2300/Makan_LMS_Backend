@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Admin\Services;
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Modules\Admin\DTOs\UpdateSettingDto;
 use Modules\Admin\Models\PlatformSetting;
 use Modules\Admin\Repositories\Contracts\PlatformSettingRepositoryInterface;
@@ -35,6 +36,9 @@ class AdminSettingManagementService
             $dto->isPublic,
             $admin->id
         );
+
+        Cache::forget(PlatformSettingService::keyCacheKey($dto->key));
+        Cache::forget(PlatformSettingService::PUBLIC_CACHE_KEY);
 
         event(new PlatformSettingUpdated($admin->id, $dto->key, $oldValue, $dto->valueJson));
 
