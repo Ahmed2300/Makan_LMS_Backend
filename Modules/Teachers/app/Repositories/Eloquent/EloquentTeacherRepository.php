@@ -17,7 +17,7 @@ class EloquentTeacherRepository implements TeacherRepositoryInterface
     public function findPublicVisibleByIdentifier(string $identifier): ?Teacher
     {
         return Teacher::query()
-            ->with(['subjects', 'pricing', 'introVideo'])
+            ->with(['subjects', 'curricula', 'pricing', 'introVideo', 'media'])
             ->where('approval_status', ApprovalStatus::Active->value)
             ->where('is_public_visible', true)
             ->where(function ($q) use ($identifier) {
@@ -32,7 +32,7 @@ class EloquentTeacherRepository implements TeacherRepositoryInterface
     public function paginatePublicVisible(array $filters, int $perPage = 15): LengthAwarePaginator
     {
         return Teacher::query()
-            ->with(['subjects', 'pricing', 'introVideo'])
+            ->with(['subjects', 'curricula', 'pricing', 'introVideo', 'media'])
             ->where('approval_status', ApprovalStatus::Active->value)
             ->where('is_public_visible', true)
             ->when(! empty($filters['subject']), function ($q) use ($filters) {
@@ -44,6 +44,21 @@ class EloquentTeacherRepository implements TeacherRepositoryInterface
                     }
                 });
             })
+            ->when(! empty($filters['curriculum']), function ($q) use ($filters) {
+                $curriculum = (string) $filters['curriculum'];
+                $q->whereHas('curricula', function ($cq) use ($curriculum) {
+                    $cq->where('slug', $curriculum);
+                    if (Str::isUuid($curriculum)) {
+                        $cq->orWhere('curricula.id', $curriculum);
+                    }
+                });
+            })
+            ->when(! empty($filters['stage']), function ($q) use ($filters) {
+                $q->whereJsonContains('stages', (string) $filters['stage']);
+            })
+            ->when(! empty($filters['language']), function ($q) use ($filters) {
+                $q->whereJsonContains('teaching_languages', (string) $filters['language']);
+            })
             ->when(! empty($filters['q']), function ($q) use ($filters) {
                 $term = '%'.trim((string) $filters['q']).'%';
                 $q->where(function ($wq) use ($term) {
@@ -52,7 +67,10 @@ class EloquentTeacherRepository implements TeacherRepositoryInterface
                         ->orWhere('bio', 'like', $term);
                 });
             })
-            ->orderByDesc('created_at')
+            ->when(($filters['sort'] ?? 'newest') === 'experience',
+                fn ($q) => $q->orderByDesc('years_of_experience'),
+                fn ($q) => $q->orderByDesc('created_at')
+            )
             ->paginate($perPage);
     }
 

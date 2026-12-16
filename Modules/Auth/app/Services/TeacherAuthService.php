@@ -13,6 +13,7 @@ use Modules\Auth\Models\Agent;
 use Modules\Auth\Models\Teacher;
 use Modules\Auth\Repositories\Contracts\GuardIdentityRepositoryInterface;
 use Modules\Shared\Contracts\CodeGeneratorContract;
+use Modules\Shared\Contracts\PlatformSettingsContract;
 use Modules\Shared\Enums\ApprovalStatus;
 use Modules\Shared\Enums\GuardType;
 use Modules\Shared\Enums\MediaProvider;
@@ -25,6 +26,7 @@ class TeacherAuthService extends AbstractGuardAuthService
         GuardIdentityRepositoryInterface $identities,
         IdentityUniquenessService $a03Guard,
         private readonly CodeGeneratorContract $codes,
+        private readonly PlatformSettingsContract $settings,
     ) {
         parent::__construct($identities, $a03Guard);
     }
@@ -43,12 +45,24 @@ class TeacherAuthService extends AbstractGuardAuthService
             $ip
         );
 
+        $publicSettings = $this->settings->allPublic();
+        $requiresAgentReferral = (bool) ($publicSettings['teacher_requires_agent_referral'] ?? true);
+
         $agent = null;
+        if ($requiresAgentReferral && empty($data['referral_code'])) {
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'error_code' => 'AGENT_REFERRAL_REQUIRED',
+                'message' => 'An active agent referral code is required for teacher registration.',
+            ], 422));
+        }
+
         if (! empty($data['referral_code'])) {
             $resolved = $this->codes->validateReferralCode((string) $data['referral_code']);
             if (! $resolved || $resolved['type'] !== 'agent') {
                 throw new HttpResponseException(response()->json([
                     'success' => false,
+                    'error_code' => 'INVALID_AGENT_REFERRAL',
                     'message' => 'Invalid or inactive agent referral code.',
                 ], 422));
             }
@@ -115,6 +129,7 @@ class TeacherAuthService extends AbstractGuardAuthService
             'approval_status' => $teacher->approval_status->value,
             'agent_id' => $teacher->agent_id,
             'subjects' => $teacher->subjects,
+            'tokens' => $this->issueUserTokens($teacher),
         ];
     }
 

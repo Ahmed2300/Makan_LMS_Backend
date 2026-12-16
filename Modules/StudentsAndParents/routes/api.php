@@ -15,6 +15,8 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('parent')
         ->middleware('auth.multi:parent')
         ->group(function (): void {
+            Route::get('/students', [ParentLinkController::class, 'index']);
+            Route::post('/students', [ParentLinkController::class, 'storeChild']);
             Route::post('/link-student', [ParentLinkController::class, 'linkStudent']);
             Route::post('/students/{id}/reset-password', [ParentLinkController::class, 'resetChildPassword']);
         });

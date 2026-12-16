@@ -23,6 +23,7 @@ class Student extends Authenticatable
         'curriculum_id',
         'name',
         'grade_level',
+        'birth_date',
         'email_normalized',
         'phone_e164',
         'password_hash',
@@ -40,6 +41,7 @@ class Student extends Authenticatable
     protected function casts(): array
     {
         return [
+            'birth_date' => 'date',
             'must_change_password' => 'boolean',
             'account_settings' => 'array',
             'consent_at' => 'datetime',

@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\StudentsAndParents\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class CreateChildStudentRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'birth_date' => ['required', 'date', 'before:today'],
+            'grade_level' => ['required', 'string', 'min:1', 'max:60'],
+            'curriculum_id' => ['sometimes', 'nullable', 'uuid', 'exists:curricula,id'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'min:8', 'max:20'],
+            'password' => ['required', 'string', 'min:8', 'max:120'],
+            'referral_code' => ['sometimes', 'nullable', 'string', 'max:40'],
+        ];
+    }
+}

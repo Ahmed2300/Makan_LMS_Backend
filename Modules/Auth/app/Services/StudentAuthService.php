@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Auth\Services;
 
+use Carbon\Carbon;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -31,6 +32,14 @@ class StudentAuthService extends AbstractGuardAuthService
 
     public function register(array $data, ?string $ip = null): array
     {
+        if (Carbon::parse($data['birth_date'])->age < 16) {
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'error_code' => 'UNDER_16_REQUIRES_PARENT',
+                'message' => 'Students under 16 years old must be registered by a parent.',
+            ], 422));
+        }
+
         $normalized = ['email_normalized' => null, 'phone_e164' => null];
         if (! empty($data['email']) || ! empty($data['phone'])) {
             $normalized = $this->a03Guard->assertUniqueAcrossAllGuards(
@@ -64,6 +73,7 @@ class StudentAuthService extends AbstractGuardAuthService
                 'curriculum_id' => $data['curriculum_id'] ?? null,
                 'name' => $data['name'],
                 'grade_level' => $data['grade_level'],
+                'birth_date' => $data['birth_date'],
                 'email_normalized' => $normalized['email_normalized'],
                 'phone_e164' => $normalized['phone_e164'],
                 'password_hash' => Hash::make($data['password']),

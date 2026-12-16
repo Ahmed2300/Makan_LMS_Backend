@@ -11,6 +11,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Modules\Auth\Models\Concerns\HasMultiGuardIdentity;
 use Modules\Shared\Enums\ApprovalStatus;
 use Modules\Shared\Enums\GuardType;
+use Modules\StudentsAndParents\Models\Curriculum;
 use Modules\Teachers\Models\MediaAsset;
 use Modules\Teachers\Models\Subject;
 use Modules\Teachers\Models\TeacherPricing;
@@ -33,6 +34,9 @@ class Teacher extends Authenticatable implements HasMedia
         'password_hash',
         'specialty',
         'bio',
+        'years_of_experience',
+        'stages',
+        'teaching_languages',
         'instapay_handle',
         'price_per_session',
         'intro_video_asset_id',
@@ -51,6 +55,9 @@ class Teacher extends Authenticatable implements HasMedia
     protected function casts(): array
     {
         return [
+            'years_of_experience' => 'integer',
+            'stages' => 'array',
+            'teaching_languages' => 'array',
             'price_per_session' => 'decimal:2',
             'is_public_visible' => 'boolean',
             'approval_status' => ApprovalStatus::class,
@@ -68,6 +75,22 @@ class Teacher extends Authenticatable implements HasMedia
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class, 'agent_id');
+    }
+
+    public function curricula(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Curriculum::class,
+            'teacher_curricula',
+            'teacher_id',
+            'curriculum_id'
+        );
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('avatar')->singleFile();
+        $this->addMediaCollection('cover')->singleFile();
     }
 
     public function subjects(): BelongsToMany

@@ -19,6 +19,17 @@ class TeacherDirectoryResource extends JsonResource
             'name' => $this->name,
             'specialty' => $this->specialty,
             'bio' => $this->bio,
+            'years_of_experience' => $this->years_of_experience,
+            'stages' => $this->stages ?? [],
+            'teaching_languages' => $this->teaching_languages ?? [],
+            'avatar_url' => $this->getFirstMediaUrl('avatar') ?: null,
+            'cover_url' => $this->getFirstMediaUrl('cover') ?: null,
+            'curricula' => $this->whenLoaded('curricula', fn () => $this->curricula->map(fn ($c) => [
+                'id' => $c->id,
+                'slug' => $c->slug,
+                'name_ar' => $c->name_ar,
+                'name_en' => $c->name_en,
+            ])),
             'subjects' => $this->whenLoaded('subjects', fn () => $this->subjects->map(fn ($s) => [
                 'id' => $s->id,
                 'slug' => $s->slug,
@@ -31,6 +42,11 @@ class TeacherDirectoryResource extends JsonResource
             ] : null),
             'price_hidden_for_visitor' => ! $isAuthenticated,
         ];
+
+        if ($isAuthenticated && $request->user()?->id === $this->id) {
+            $payload['approval_status'] = $this->approval_status?->value;
+            $payload['is_public_visible'] = $this->is_public_visible;
+        }
 
         // FR-DIR-001: Strip pricing completely from JSON for unauthenticated visitors
         if ($isAuthenticated) {

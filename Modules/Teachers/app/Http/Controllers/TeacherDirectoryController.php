@@ -18,7 +18,9 @@ class TeacherDirectoryController extends BaseApiController
 
     public function index(Request $request): JsonResponse
     {
-        $paginator = $this->service->listPublicDirectory($request->only(['subject', 'q']));
+        $paginator = $this->service->listPublicDirectory(
+            $request->only(['subject', 'curriculum', 'stage', 'language', 'q', 'sort'])
+        );
 
         return $this->ok([
             'items' => TeacherDirectoryResource::collection($paginator->items())->resolve($request),

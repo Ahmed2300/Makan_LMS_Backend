@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Modules\StudentsAndParents\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Modules\Shared\Http\Controllers\BaseApiController;
+use Modules\StudentsAndParents\Http\Requests\CreateChildStudentRequest;
 use Modules\StudentsAndParents\Http\Requests\LinkStudentRequest;
 use Modules\StudentsAndParents\Http\Requests\ResetChildPasswordRequest;
 use Modules\StudentsAndParents\Services\ParentStudentService;
@@ -15,6 +17,22 @@ class ParentLinkController extends BaseApiController
     public function __construct(
         private readonly ParentStudentService $service,
     ) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        return $this->ok($this->service->listLinkedChildren($request->user()));
+    }
+
+    public function storeChild(CreateChildStudentRequest $request): JsonResponse
+    {
+        $result = $this->service->createChildStudent(
+            $request->user(),
+            $request->validated(),
+            $request->ip()
+        );
+
+        return $this->created($result, 'Child student created and linked to parent account.');
+    }
 
     public function linkStudent(LinkStudentRequest $request): JsonResponse
     {

@@ -21,6 +21,7 @@ Route::prefix('v1/auth')->group(function (): void {
     });
 
     Route::middleware('auth.multi:agent,teacher,student,parent,admin')->group(function (): void {
+        Route::get('/me', [MultiGuardAuthController::class, 'me']);
         Route::post('/logout', [MultiGuardAuthController::class, 'logout']);
     });
 });

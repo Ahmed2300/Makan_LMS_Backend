@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Teachers\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Auth\Models\Teacher;
 use Modules\Shared\Contracts\ApprovalQueueContract;
 use Modules\Shared\Enums\ApprovalStatus;
@@ -49,7 +50,7 @@ class TeacherProfileService
                 $teacher->intro_video_asset_id = $asset->id;
             }
 
-            foreach (['name', 'specialty', 'bio', 'instapay_handle', 'price_per_session'] as $field) {
+            foreach (['name', 'specialty', 'bio', 'years_of_experience', 'stages', 'teaching_languages', 'instapay_handle', 'price_per_session'] as $field) {
                 if (array_key_exists($field, $data)) {
                     $teacher->{$field} = $data[$field];
                 }
@@ -57,7 +58,9 @@ class TeacherProfileService
 
             if ($teacher->approval_status !== ApprovalStatus::Active) {
                 $teacher->approval_status = ApprovalStatus::PendingApproval;
-                $this->approvals->enqueue('teacher', $teacher->id);
+                if (($data['submit_for_review'] ?? false) === true) {
+                    $this->approvals->enqueue('teacher', $teacher->id);
+                }
             }
 
             $teacher->save();
@@ -66,7 +69,15 @@ class TeacherProfileService
                 $this->teachers->syncSubjects($teacher, $data['subject_ids']);
             }
 
-            return $teacher->fresh(['subjects', 'pricing', 'introVideo']);
+            if (isset($data['curriculum_ids']) && is_array($data['curriculum_ids'])) {
+                $syncPayload = [];
+                foreach (array_unique($data['curriculum_ids']) as $curriculumId) {
+                    $syncPayload[$curriculumId] = ['id' => (string) Str::uuid(), 'created_at' => now()];
+                }
+                $teacher->curricula()->sync($syncPayload);
+            }
+
+            return $teacher->fresh(['subjects', 'curricula', 'pricing', 'introVideo', 'media']);
         });
     }
 

@@ -17,6 +17,7 @@ class RegisterStudentRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
+            'birth_date' => ['required', 'date', 'before:today'],
             'grade_level' => ['required', 'string', 'min:1', 'max:60'],
             'curriculum_id' => ['sometimes', 'nullable', 'uuid', 'exists:curricula,id'],
             'email' => ['sometimes', 'nullable', 'email', 'max:255'],

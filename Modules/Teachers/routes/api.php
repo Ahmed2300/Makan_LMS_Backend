@@ -16,6 +16,8 @@ Route::prefix('v1')->group(function (): void {
         ->group(function (): void {
             Route::get('/profile', [TeacherProfileController::class, 'show']);
             Route::put('/profile', [TeacherProfileController::class, 'update']);
+            Route::post('/profile/avatar', [TeacherProfileController::class, 'uploadAvatar']);
+            Route::post('/profile/cover', [TeacherProfileController::class, 'uploadCover']);
             Route::post('/pricing', [TeacherProfileController::class, 'storePricing']);
             Route::delete('/pricing/{id}', [TeacherProfileController::class, 'destroyPricing']);
         });

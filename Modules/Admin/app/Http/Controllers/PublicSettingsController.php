@@ -16,6 +16,9 @@ class PublicSettingsController extends BaseApiController
 
     public function index(): JsonResponse
     {
-        return $this->ok($this->settings->allPublic());
+        $settings = $this->settings->allPublic();
+        $settings['teacher_requires_agent_referral'] = (bool) ($settings['teacher_requires_agent_referral'] ?? true);
+
+        return $this->ok($settings);
     }
 }

@@ -97,6 +97,17 @@ class MultiGuardAuthController extends BaseApiController
         return $this->ok($result, 'Admin 2FA verified.');
     }
 
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $guard = method_exists($user, 'guardType') ? $user->guardType()->value : null;
+
+        return $this->ok([
+            'guard' => $guard,
+            'user' => $user,
+        ]);
+    }
+
     public function refresh(Request $request): JsonResponse
     {
         $validated = $request->validate(['refresh_token' => ['required', 'string']]);
