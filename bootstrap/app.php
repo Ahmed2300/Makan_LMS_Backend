@@ -26,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.2fa' => EnsureAdmin2FA::class,
             'admin.rbac' => EnforceAdminRbac::class,
         ]);
+        $middleware->preventRequestForgery(except: [
+            'api/*',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn () => true);
