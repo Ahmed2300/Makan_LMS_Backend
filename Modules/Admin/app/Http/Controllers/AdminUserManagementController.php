@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Admin\DTOs\AccountActionDto;
 use Modules\Admin\Http\Requests\SoftDeleteUserRequest;
+use Modules\Admin\Http\Requests\StoreAdminRequest;
 use Modules\Admin\Http\Requests\SuspendAccountRequest;
 use Modules\Admin\Services\AdminUserManagementService;
 use Modules\Shared\Enums\GuardType;
@@ -18,6 +19,31 @@ class AdminUserManagementController extends BaseApiController
     public function __construct(
         private readonly AdminUserManagementService $users,
     ) {}
+
+    public function admins(): JsonResponse
+    {
+        return $this->ok($this->users->listAdmins());
+    }
+
+    public function storeAdmin(StoreAdminRequest $request): JsonResponse
+    {
+        $admin = $this->users->createAdmin(
+            $request->user(),
+            $request->validated(),
+            $request->ip()
+        );
+
+        return $this->created([
+            'id' => $admin->id,
+            'guard' => 'admin',
+            'name' => $admin->name,
+            'email_normalized' => $admin->email_normalized,
+            'phone_e164' => $admin->phone_e164,
+            'rbac_role' => $admin->rbac_role,
+            'is_active' => $admin->is_active,
+            'created_at' => $admin->created_at?->toIso8601String(),
+        ], 'تم إضافة مدير النظام بنجاح.');
+    }
 
     public function index(Request $request): JsonResponse
     {

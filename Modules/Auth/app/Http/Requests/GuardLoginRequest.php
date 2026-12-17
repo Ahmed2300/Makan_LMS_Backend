@@ -20,6 +20,7 @@ class GuardLoginRequest extends FormRequest
             'guard' => ['required', 'string', Rule::in(['agent', 'teacher', 'parent', 'student'])],
             'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:120'],
+            'entry_point' => ['sometimes', 'string', Rule::in(['unified', 'admin'])],
         ];
     }
 }

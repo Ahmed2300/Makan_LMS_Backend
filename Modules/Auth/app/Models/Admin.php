@@ -27,6 +27,8 @@ class Admin extends Authenticatable
         'rbac_role',
         'is_active',
         'account_settings',
+        'avatar_url',
+        'cover_url',
         'deleted_by',
         'delete_reason',
     ];

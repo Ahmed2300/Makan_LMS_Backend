@@ -28,6 +28,8 @@ class Agent extends Authenticatable
         'expected_teachers_count',
         'approval_status',
         'account_settings',
+        'avatar_url',
+        'cover_url',
         'consent_at',
         'deleted_by',
         'delete_reason',

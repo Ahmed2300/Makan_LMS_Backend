@@ -26,8 +26,9 @@ class AdminAuthService extends AbstractGuardAuthService
         throw new LogicException('Admin accounts cannot self-register via public endpoints.');
     }
 
-    public function login(string $identifier, string $password, ?string $ip = null): array
+    public function login(string $identifier, string $password, ?string $ip = null, string $entryPoint = 'admin'): array
     {
+        $normalizedEntry = self::normalizeEntryPoint($entryPoint, 'admin');
         $throttleKey = 'login:admin:'.strtolower(trim($identifier)).'|'.($ip ?? 'cli');
         $this->ensureNotLocked($throttleKey);
 
@@ -42,15 +43,32 @@ class AdminAuthService extends AbstractGuardAuthService
 
         RateLimiter::clear($throttleKey);
 
-        $pendingToken = $admin->createToken(
-            'admin-2fa-pending',
-            ['admin:2fa_pending'],
-            now()->addMinutes(5)
+        $accessMinutes = (int) config('makan.tokens.admin_access_ttl_minutes', 30);
+        $refreshDays = (int) config('makan.tokens.refresh_ttl_days', 7);
+
+        $accessToken = $admin->createToken(
+            'admin-access',
+            ['admin:2fa_verified', 'auth:access', 'entry:'.$normalizedEntry],
+            now()->addMinutes($accessMinutes)
+        )->plainTextToken;
+
+        $refreshToken = $admin->createToken(
+            'admin-refresh',
+            ['admin:2fa_verified', 'auth:refresh', 'entry:'.$normalizedEntry],
+            now()->addDays($refreshDays)
         )->plainTextToken;
 
         return [
-            'requires_2fa' => true,
-            'pending_token' => $pendingToken,
+            'requires_2fa' => false,
+            'guard' => 'admin',
+            'entry_point' => $normalizedEntry,
+            'admin' => $admin,
+            'tokens' => [
+                'access_token' => $accessToken,
+                'refresh_token' => $refreshToken,
+                'token_type' => 'Bearer',
+                'expires_in_minutes' => $accessMinutes,
+            ],
         ];
     }
 

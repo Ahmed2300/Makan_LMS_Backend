@@ -22,9 +22,36 @@ abstract class AbstractGuardAuthService implements GuardAuthServiceInterface
         protected readonly IdentityUniquenessService $a03Guard,
     ) {}
 
-    public function login(string $identifier, string $password, ?string $ip = null): array
+    public const ALLOWED_ENTRY_POINTS = ['unified', 'admin'];
+
+    public static function normalizeEntryPoint(?string $entryPoint, string $default = 'unified'): string
+    {
+        if (is_string($entryPoint) && in_array($entryPoint, self::ALLOWED_ENTRY_POINTS, true)) {
+            return $entryPoint;
+        }
+
+        return $default;
+    }
+
+    public static function extractEntryPoint(?PersonalAccessToken $token, string $default = 'unified'): string
+    {
+        if (! $token || ! is_array($token->abilities)) {
+            return $default;
+        }
+
+        foreach ($token->abilities as $ability) {
+            if (is_string($ability) && str_starts_with($ability, 'entry:')) {
+                return self::normalizeEntryPoint(substr($ability, 6), $default);
+            }
+        }
+
+        return $default;
+    }
+
+    public function login(string $identifier, string $password, ?string $ip = null, string $entryPoint = 'unified'): array
     {
         $guard = $this->guardType();
+        $normalizedEntry = self::normalizeEntryPoint($entryPoint, 'unified');
         $throttleKey = 'login:'.$guard->value.':'.strtolower(trim($identifier)).'|'.($ip ?? 'cli');
 
         $this->ensureNotLocked($throttleKey);
@@ -45,22 +72,35 @@ abstract class AbstractGuardAuthService implements GuardAuthServiceInterface
 
         return [
             'guard' => $guard->value,
+            'entry_point' => $normalizedEntry,
             'user' => $user,
-            'tokens' => $this->issueUserTokens($user),
+            'tokens' => $this->issueUserTokens($user, $normalizedEntry),
         ];
     }
 
-    public function logout(Authenticatable $user, ?PersonalAccessToken $currentToken = null): void
+    public function logout(Authenticatable $user, ?PersonalAccessToken $currentToken = null, ?string $plainRefreshToken = null): string
     {
+        $entryPoint = self::extractEntryPoint($currentToken, 'unified');
+
         if ($currentToken) {
             $currentToken->delete();
-
-            return;
         }
 
-        if (method_exists($user, 'tokens')) {
-            $user->tokens()->delete();
+        if (is_string($plainRefreshToken) && trim($plainRefreshToken) !== '') {
+            $refresh = PersonalAccessToken::findToken(trim($plainRefreshToken));
+            if (
+                $refresh &&
+                (string) $refresh->tokenable_id === (string) $user->getAuthIdentifier() &&
+                $refresh->tokenable_type === $user::class
+            ) {
+                if ($entryPoint === 'unified') {
+                    $entryPoint = self::extractEntryPoint($refresh, $entryPoint);
+                }
+                $refresh->delete();
+            }
         }
+
+        return $entryPoint;
     }
 
     public static function refreshAccessToken(string $plainRefreshToken): array
@@ -74,7 +114,8 @@ abstract class AbstractGuardAuthService implements GuardAuthServiceInterface
         }
 
         $user = $token->tokenable;
-        $abilities = ['auth:access'];
+        $entryPoint = self::extractEntryPoint($token, $user instanceof Admin ? 'admin' : 'unified');
+        $abilities = ['auth:access', 'entry:'.$entryPoint];
         $ttl = (int) config('makan.tokens.user_access_ttl_minutes', 120);
 
         if ($user instanceof Admin) {
@@ -91,6 +132,7 @@ abstract class AbstractGuardAuthService implements GuardAuthServiceInterface
             'access_token' => $newAccess,
             'token_type' => 'Bearer',
             'expires_in_minutes' => $ttl,
+            'entry_point' => $entryPoint,
         ];
     }
 
@@ -99,13 +141,14 @@ abstract class AbstractGuardAuthService implements GuardAuthServiceInterface
         // Hook for guard-specific account status checks
     }
 
-    protected function issueUserTokens(Authenticatable $user): array
+    protected function issueUserTokens(Authenticatable $user, string $entryPoint = 'unified'): array
     {
+        $normalizedEntry = self::normalizeEntryPoint($entryPoint, 'unified');
         $accessMinutes = (int) config('makan.tokens.user_access_ttl_minutes', 120);
         $refreshDays = (int) config('makan.tokens.refresh_ttl_days', 7);
 
-        $accessToken = $user->createToken('access-token', ['auth:access'], now()->addMinutes($accessMinutes))->plainTextToken;
-        $refreshToken = $user->createToken('refresh-token', ['auth:refresh'], now()->addDays($refreshDays))->plainTextToken;
+        $accessToken = $user->createToken('access-token', ['auth:access', 'entry:'.$normalizedEntry], now()->addMinutes($accessMinutes))->plainTextToken;
+        $refreshToken = $user->createToken('refresh-token', ['auth:refresh', 'entry:'.$normalizedEntry], now()->addDays($refreshDays))->plainTextToken;
 
         return [
             'access_token' => $accessToken,

@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'imgbb' => [
+        'key' => env('IMGBB_API_KEY'),
+        'endpoint' => env('IMGBB_ENDPOINT', 'https://api.imgbb.com/1/upload'),
+    ],
+
+    'turnstile' => [
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'verify_url' => env('TURNSTILE_VERIFY_URL', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+    ],
+
 ];

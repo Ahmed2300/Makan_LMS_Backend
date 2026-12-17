@@ -43,6 +43,8 @@ class Teacher extends Authenticatable implements HasMedia
         'is_public_visible',
         'approval_status',
         'account_settings',
+        'avatar_url',
+        'cover_url',
         'consent_at',
         'deleted_by',
         'delete_reason',

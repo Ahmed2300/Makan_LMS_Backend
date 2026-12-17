@@ -19,6 +19,7 @@ use Modules\Shared\Enums\GuardType;
 use Modules\Shared\Enums\MediaProvider;
 use Modules\Shared\Events\AccountRegistered;
 use Modules\Teachers\Models\MediaAsset;
+use Modules\Teachers\Models\Subject;
 
 class TeacherAuthService extends AbstractGuardAuthService
 {
@@ -101,9 +102,38 @@ class TeacherAuthService extends AbstractGuardAuthService
                 $teacher->save();
             }
 
+            $subjectIds = [];
             if (! empty($data['subject_ids']) && is_array($data['subject_ids'])) {
+                $subjectIds = array_merge($subjectIds, $data['subject_ids']);
+            }
+            if (! empty($data['subject_names']) && is_array($data['subject_names'])) {
+                foreach ($data['subject_names'] as $rawName) {
+                    $cleanName = trim((string) $rawName);
+                    if ($cleanName === '') {
+                        continue;
+                    }
+                    $subject = Subject::query()
+                        ->where('name_ar', $cleanName)
+                        ->orWhere('name_en', $cleanName)
+                        ->first();
+
+                    if (! $subject) {
+                        $baseSlug = Str::slug($cleanName) ?: 'sub';
+                        $slug = $baseSlug.'-'.Str::lower(Str::random(5));
+                        $subject = Subject::query()->create([
+                            'slug' => $slug,
+                            'name_ar' => $cleanName,
+                            'name_en' => $cleanName,
+                            'is_active' => true,
+                        ]);
+                    }
+                    $subjectIds[] = $subject->id;
+                }
+            }
+
+            if ($subjectIds !== []) {
                 $syncPayload = [];
-                foreach (array_unique($data['subject_ids']) as $subjectId) {
+                foreach (array_unique($subjectIds) as $subjectId) {
                     $syncPayload[$subjectId] = ['id' => (string) Str::uuid(), 'created_at' => now()];
                 }
                 $teacher->subjects()->sync($syncPayload);

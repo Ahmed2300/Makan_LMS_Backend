@@ -12,16 +12,89 @@ use Modules\Auth\Models\Admin;
 use Modules\Auth\Models\Agent;
 use Modules\Auth\Models\Student;
 use Modules\Auth\Models\Teacher;
+use Modules\Auth\Services\IdentityUniquenessService;
+use Modules\Shared\Contracts\AuditLoggerContract;
 use Modules\Shared\Contracts\IdentityLookupContract;
 use Modules\Shared\Enums\ApprovalStatus;
 use Modules\Shared\Enums\GuardType;
 use Modules\Shared\Events\AccountModerated;
+use Spatie\Permission\Models\Role;
 
 class AdminUserManagementService
 {
     public function __construct(
         private readonly IdentityLookupContract $identities,
+        private readonly IdentityUniquenessService $a03Guard,
+        private readonly AuditLoggerContract $audit,
     ) {}
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listAdmins(): array
+    {
+        return Admin::query()
+            ->whereNull('deleted_at')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn (Admin $a): array => [
+                'id' => $a->id,
+                'guard' => 'admin',
+                'name' => $a->name,
+                'email_normalized' => $a->email_normalized,
+                'phone_e164' => $a->phone_e164,
+                'rbac_role' => $a->rbac_role,
+                'is_active' => $a->is_active,
+                'approval_status' => $a->is_active ? 'ACTIVE' : 'SUSPENDED',
+                'created_at' => $a->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createAdmin(Admin $actor, array $data, ?string $ip = null): Admin
+    {
+        $normalized = $this->a03Guard->assertUniqueAcrossAllGuards(
+            (string) $data['email'],
+            (string) $data['phone'],
+            GuardType::Admin,
+            $ip
+        );
+
+        $roleName = (string) ($data['rbac_role'] ?? 'super_admin');
+
+        return DB::transaction(function () use ($actor, $data, $normalized, $roleName, $ip): Admin {
+            $newAdmin = Admin::query()->create([
+                'name' => trim((string) $data['name']),
+                'email_normalized' => $normalized['email_normalized'],
+                'phone_e164' => $normalized['phone_e164'],
+                'password_hash' => Hash::make((string) $data['password']),
+                'two_factor_secret' => '',
+                'rbac_role' => $roleName,
+                'is_active' => true,
+                'account_settings' => [],
+            ]);
+
+            if (Role::query()->where('name', $roleName)->where('guard_name', 'admin')->exists()) {
+                $newAdmin->assignRole($roleName);
+            }
+
+            $this->audit->log(
+                action: 'admin.created',
+                actorType: 'admin',
+                actorId: $actor->id,
+                targetType: 'admin',
+                targetId: $newAdmin->id,
+                meta: ['rbac_role' => $roleName, 'email' => $newAdmin->email_normalized],
+                ip: $ip,
+            );
+
+            return $newAdmin;
+        });
+    }
 
     public function list(?string $guard = null, ?string $status = null): array
     {

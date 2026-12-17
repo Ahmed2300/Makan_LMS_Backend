@@ -13,17 +13,30 @@ class TeacherDirectoryResource extends JsonResource
     {
         $isAuthenticated = $request->user() !== null;
 
+        $avatarUrl = $this->avatar_url ?: ($this->getFirstMediaUrl('avatar') ?: null);
+        $coverUrl = $this->cover_url ?: ($this->getFirstMediaUrl('cover') ?: null);
+
+        if (is_string($avatarUrl) && str_contains($avatarUrl, '/storage/')) {
+            $path = substr($avatarUrl, strpos($avatarUrl, '/storage/'));
+            $avatarUrl = $request->getSchemeAndHttpHost().$path;
+        }
+        if (is_string($coverUrl) && str_contains($coverUrl, '/storage/')) {
+            $path = substr($coverUrl, strpos($coverUrl, '/storage/'));
+            $coverUrl = $request->getSchemeAndHttpHost().$path;
+        }
+
         $payload = [
             'id' => $this->id,
             'teacher_code' => $this->teacher_code,
             'name' => $this->name,
+            'gender' => $this->account_settings['gender'] ?? 'male',
             'specialty' => $this->specialty,
             'bio' => $this->bio,
             'years_of_experience' => $this->years_of_experience,
             'stages' => $this->stages ?? [],
             'teaching_languages' => $this->teaching_languages ?? [],
-            'avatar_url' => $this->getFirstMediaUrl('avatar') ?: null,
-            'cover_url' => $this->getFirstMediaUrl('cover') ?: null,
+            'avatar_url' => $avatarUrl,
+            'cover_url' => $coverUrl,
             'curricula' => $this->whenLoaded('curricula', fn () => $this->curricula->map(fn ($c) => [
                 'id' => $c->id,
                 'slug' => $c->slug,

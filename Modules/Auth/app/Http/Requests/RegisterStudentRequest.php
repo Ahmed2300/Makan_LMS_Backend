@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Auth\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Modules\Auth\Rules\ValidTurnstileToken;
 
 class RegisterStudentRequest extends FormRequest
 {
@@ -26,6 +27,7 @@ class RegisterStudentRequest extends FormRequest
             'referral_code' => ['sometimes', 'nullable', 'string', 'max:40'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
+            'cf_turnstile_response' => ['required', 'string', new ValidTurnstileToken($this->ip())],
         ];
     }
 }

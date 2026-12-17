@@ -71,6 +71,76 @@ class ParentStudentService
             ]);
     }
 
+    public function getLinkedChildDetails(ParentGuardian $parent, string $studentId): ?array
+    {
+        $link = $this->links->findActiveLink($parent->id, $studentId);
+        if (! $link) {
+            return null;
+        }
+
+        $student = Student::query()
+            ->with([
+                'curriculum',
+                'originTeacher.subjects',
+                'originTeacher.curricula',
+                'originTeacher.pricing',
+            ])
+            ->find($studentId);
+
+        if (! $student) {
+            return null;
+        }
+
+        $settings = is_array($student->account_settings) ? $student->account_settings : [];
+        $teacher = $student->originTeacher;
+        $minPricing = $teacher?->pricing?->sortBy('price_per_session')->first();
+
+        return [
+            'id' => $student->id,
+            'student_code' => $student->student_code,
+            'name' => $student->name,
+            'birth_date' => $student->birth_date?->toDateString(),
+            'grade_level' => $student->grade_level,
+            'curriculum' => $student->curriculum?->name_ar
+                ?? (is_string($settings['curriculum'] ?? null) ? $settings['curriculum'] : null),
+            'location' => is_string($settings['location'] ?? null) ? $settings['location'] : null,
+            'joined_at' => $student->created_at?->toIso8601String(),
+            'origin_teacher' => $teacher ? [
+                'id' => $teacher->id,
+                'teacher_code' => $teacher->teacher_code,
+                'name' => $teacher->name,
+                'specialty' => $teacher->specialty,
+                'avatar_url' => $teacher->avatar_url,
+                'gender' => is_array($teacher->account_settings) ? ($teacher->account_settings['gender'] ?? null) : null,
+                'subjects' => $teacher->subjects->pluck('name_ar')->values()->all(),
+                'curricula' => $teacher->curricula->pluck('name_ar')->values()->all(),
+                'price_per_session' => $minPricing ? (float) $minPricing->price_per_session : null,
+                'currency' => $minPricing?->currency,
+            ] : null,
+        ];
+    }
+
+    public function unlinkChild(ParentGuardian $parent, string $studentId): bool
+    {
+        $link = $this->links->findActiveLink($parent->id, $studentId);
+        if (! $link) {
+            return false;
+        }
+
+        $link->status = 'REVOKED';
+        $link->save();
+
+        $this->audit->log(
+            action: 'parent.unlinked_student',
+            actorType: 'parent',
+            actorId: $parent->id,
+            targetType: 'student',
+            targetId: $studentId,
+        );
+
+        return true;
+    }
+
     /**
      * @return array{student: array<string, mixed>, link: ParentStudentLink}
      */
@@ -193,35 +263,92 @@ class ParentStudentService
         return $merged;
     }
 
+    public function updateAccountPassword(Authenticatable $user, string $newPassword): void
+    {
+        $user->password_hash = Hash::make($newPassword);
+
+        if ($user instanceof Student && $user->must_change_password) {
+            $user->must_change_password = false;
+        }
+
+        $user->save();
+
+        $actorType = method_exists($user, 'guardName') ? $user->guardName() : 'user';
+        $actorId = (string) $user->getAuthIdentifier();
+
+        $this->audit->log(
+            action: 'account.password_updated',
+            actorType: $actorType,
+            actorId: $actorId,
+            targetType: $actorType,
+            targetId: $actorId,
+        );
+    }
+
     public function dashboardFor(Authenticatable $user): array
     {
         $baseUrl = rtrim((string) config('makan.frontend_url'), '/');
 
         if ($user instanceof Agent) {
+            $referredTeachers = $user->teachers()
+                ->latest()
+                ->get(['id', 'name', 'teacher_code', 'specialty', 'approval_status', 'created_at']);
+
             return [
                 'guard' => 'agent',
                 'id' => $user->id,
                 'name' => $user->name,
+                'email' => $user->email_normalized,
+                'phone' => $user->phone_e164,
                 'display_code' => $user->agent_code,
                 'approval_status' => $user->approval_status->value,
                 'payout_mode' => $user->payout_mode->value,
                 'referral_link' => $user->agent_code ? $baseUrl.'/teacher/register?ref='.$user->agent_code : null,
-                'followers_count' => $user->teachers()->count(),
+                'followers_count' => $referredTeachers->count(),
+                'active_teachers_count' => $referredTeachers->filter(fn ($t) => $t->approval_status?->value === 'ACTIVE')->count(),
+                'pending_teachers_count' => $referredTeachers->filter(fn ($t) => $t->approval_status?->value === 'PENDING_APPROVAL')->count(),
+                'teachers' => $referredTeachers->map(fn ($t): array => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'teacher_code' => $t->teacher_code,
+                    'specialty' => $t->specialty,
+                    'approval_status' => $t->approval_status?->value ?? (string) $t->approval_status,
+                    'created_at' => $t->created_at?->toIso8601String(),
+                ])->values(),
+                'created_at' => $user->created_at?->toIso8601String(),
+                'avatar_url' => $user->avatar_url,
+                'cover_url' => $user->cover_url,
                 'account_settings' => $user->account_settings ?? [],
             ];
         }
 
         if ($user instanceof Teacher) {
+            $referredStudents = $user->originatedStudents()
+                ->latest()
+                ->get(['id', 'student_code', 'name', 'grade_level', 'created_at']);
+
             return [
                 'guard' => 'teacher',
                 'id' => $user->id,
                 'name' => $user->name,
+                'email' => $user->email_normalized,
+                'phone' => $user->phone_e164,
                 'display_code' => $user->teacher_code,
                 'approval_status' => $user->approval_status->value,
                 'is_public_visible' => $user->is_public_visible,
-                'referral_link' => $baseUrl.'/student/register?ref='.$user->teacher_code,
-                'followers_count' => $user->originatedStudents()->count(),
+                'referral_link' => $user->teacher_code ? $baseUrl.'/register/student?ref='.$user->teacher_code : null,
+                'followers_count' => $referredStudents->count(),
                 'subjects_count' => $user->subjects()->count(),
+                'students' => $referredStudents->map(fn (Student $s): array => [
+                    'id' => $s->id,
+                    'student_code' => $s->student_code,
+                    'name' => $s->name,
+                    'grade_level' => $s->grade_level,
+                    'created_at' => $s->created_at?->toIso8601String(),
+                ])->values(),
+                'created_at' => $user->created_at?->toIso8601String(),
+                'avatar_url' => $user->avatar_url,
+                'cover_url' => $user->cover_url,
                 'account_settings' => $user->account_settings ?? [],
             ];
         }

@@ -30,7 +30,7 @@ class AuthenticateMultiGuard
                 $user = $token->tokenable;
                 $userGuard = method_exists($user, 'guardName') ? $user->guardName() : null;
 
-                if ($userGuard && in_array($userGuard, $guards, true)) {
+                if ($userGuard) {
                     if ($this->isAccountBlocked($user)) {
                         return response()->json(['success' => false, 'message' => 'Account is suspended or deleted.'], 403);
                     }
@@ -42,6 +42,15 @@ class AuthenticateMultiGuard
 
                             return response()->json(['success' => false, 'message' => 'Admin session locked due to inactivity.'], 401);
                         }
+                    }
+
+                    if (! in_array($userGuard, $guards, true)) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'You do not have permission to access this resource.',
+                            'error_code' => 'ROLE_FORBIDDEN',
+                            'guard' => $userGuard,
+                        ], 403);
                     }
 
                     $token->forceFill(['last_used_at' => now()])->save();

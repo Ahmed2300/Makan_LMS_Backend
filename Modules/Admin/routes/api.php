@@ -4,8 +4,10 @@ use Illuminate\Support\Facades\Route;
 use Modules\Admin\Http\Controllers\AdminApprovalController;
 use Modules\Admin\Http\Controllers\AdminCatalogController;
 use Modules\Admin\Http\Controllers\AdminDashboardController;
+use Modules\Admin\Http\Controllers\AdminProfileController;
 use Modules\Admin\Http\Controllers\AdminRoleController;
 use Modules\Admin\Http\Controllers\AdminSettingController;
+use Modules\Admin\Http\Controllers\AdminUploadController;
 use Modules\Admin\Http\Controllers\AdminUserManagementController;
 use Modules\Admin\Http\Controllers\PublicSettingsController;
 
@@ -17,6 +19,9 @@ Route::prefix('v1')->group(function (): void {
         ->group(function (): void {
             Route::get('/dashboard/stats', [AdminDashboardController::class, 'stats']);
             Route::get('/audit-logs', [AdminDashboardController::class, 'auditLogs']);
+
+            Route::get('/admins', [AdminUserManagementController::class, 'admins']);
+            Route::post('/admins', [AdminUserManagementController::class, 'storeAdmin']);
 
             Route::get('/users', [AdminUserManagementController::class, 'index']);
             Route::patch('/users/{guard}/{id}/suspend', [AdminUserManagementController::class, 'suspend'])
@@ -56,5 +61,13 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/permissions', [AdminRoleController::class, 'permissions']);
             Route::post('/roles', [AdminRoleController::class, 'storeRole']);
             Route::patch('/admins/{id}/roles', [AdminRoleController::class, 'syncAdminRoles']);
+
+            Route::post('/uploads/image', [AdminUploadController::class, 'uploadImage']);
+
+            Route::get('/profile', [AdminProfileController::class, 'show']);
+            Route::put('/profile', [AdminProfileController::class, 'update']);
+            Route::put('/profile/password', [AdminProfileController::class, 'updatePassword']);
+            Route::post('/profile/avatar', [AdminProfileController::class, 'uploadAvatar']);
+            Route::post('/profile/cover', [AdminProfileController::class, 'uploadCover']);
         });
 });

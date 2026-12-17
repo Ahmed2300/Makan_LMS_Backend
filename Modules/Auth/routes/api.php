@@ -13,8 +13,11 @@ Route::prefix('v1/auth')->group(function (): void {
 
     Route::post('/login', [MultiGuardAuthController::class, 'login']);
     Route::post('/login/student-code', [MultiGuardAuthController::class, 'loginStudentCode']);
+    Route::post('/check-availability', [MultiGuardAuthController::class, 'checkAvailability'])
+        ->middleware('throttle:30,1');
     Route::post('/admin/login', [MultiGuardAuthController::class, 'adminLogin']);
     Route::post('/refresh', [MultiGuardAuthController::class, 'refresh']);
+    Route::post('/logout', [MultiGuardAuthController::class, 'logout']);
 
     Route::middleware('auth.multi:admin')->group(function (): void {
         Route::post('/admin/2fa/verify', [MultiGuardAuthController::class, 'verifyAdmin2fa']);
@@ -22,6 +25,5 @@ Route::prefix('v1/auth')->group(function (): void {
 
     Route::middleware('auth.multi:agent,teacher,student,parent,admin')->group(function (): void {
         Route::get('/me', [MultiGuardAuthController::class, 'me']);
-        Route::post('/logout', [MultiGuardAuthController::class, 'logout']);
     });
 });

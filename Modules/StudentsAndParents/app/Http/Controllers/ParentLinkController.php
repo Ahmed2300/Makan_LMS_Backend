@@ -23,6 +23,26 @@ class ParentLinkController extends BaseApiController
         return $this->ok($this->service->listLinkedChildren($request->user()));
     }
 
+    public function showChild(Request $request, string $id): JsonResponse
+    {
+        $child = $this->service->getLinkedChildDetails($request->user(), $id);
+        if (! $child) {
+            return $this->error('Linked student not found.', 404);
+        }
+
+        return $this->ok($child);
+    }
+
+    public function unlinkChild(Request $request, string $id): JsonResponse
+    {
+        $unlinked = $this->service->unlinkChild($request->user(), $id);
+        if (! $unlinked) {
+            return $this->error('Linked student not found.', 404);
+        }
+
+        return $this->ok(['unlinked' => true], 'Student unlinked from parent account.');
+    }
+
     public function storeChild(CreateChildStudentRequest $request): JsonResponse
     {
         $result = $this->service->createChildStudent(

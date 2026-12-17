@@ -7,16 +7,19 @@ namespace Modules\Teachers\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Shared\Http\Controllers\BaseApiController;
+use Modules\Shared\Services\ImgbbUploadService;
 use Modules\Teachers\Http\Requests\StoreTeacherPricingRequest;
 use Modules\Teachers\Http\Requests\UpdateTeacherProfileRequest;
 use Modules\Teachers\Http\Requests\UploadTeacherMediaRequest;
 use Modules\Teachers\Http\Resources\TeacherDirectoryResource;
 use Modules\Teachers\Services\TeacherProfileService;
+use RuntimeException;
 
 class TeacherProfileController extends BaseApiController
 {
     public function __construct(
         private readonly TeacherProfileService $service,
+        private readonly ImgbbUploadService $imgbb,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -28,20 +31,38 @@ class TeacherProfileController extends BaseApiController
 
     public function uploadAvatar(UploadTeacherMediaRequest $request): JsonResponse
     {
-        $media = $request->user()
-            ->addMediaFromRequest('file')
-            ->toMediaCollection('avatar', 'public');
+        $teacher = $request->user();
 
-        return $this->ok(['avatar_url' => $media->getUrl()], 'Avatar uploaded.');
+        try {
+            $uploaded = $this->imgbb->upload(
+                $request->file('file'),
+                'teacher-avatar-'.($teacher->teacher_code ?: $teacher->id)
+            );
+
+            $teacher->update(['avatar_url' => $uploaded['url']]);
+
+            return $this->ok(['avatar_url' => $uploaded['url']], 'تم رفع الصورة الشخصية بنجاح.');
+        } catch (RuntimeException $e) {
+            return $this->error($e->getMessage(), 502);
+        }
     }
 
     public function uploadCover(UploadTeacherMediaRequest $request): JsonResponse
     {
-        $media = $request->user()
-            ->addMediaFromRequest('file')
-            ->toMediaCollection('cover', 'public');
+        $teacher = $request->user();
 
-        return $this->ok(['cover_url' => $media->getUrl()], 'Cover uploaded.');
+        try {
+            $uploaded = $this->imgbb->upload(
+                $request->file('file'),
+                'teacher-cover-'.($teacher->teacher_code ?: $teacher->id)
+            );
+
+            $teacher->update(['cover_url' => $uploaded['url']]);
+
+            return $this->ok(['cover_url' => $uploaded['url']], 'تم رفع صورة الغلاف بنجاح.');
+        } catch (RuntimeException $e) {
+            return $this->error($e->getMessage(), 502);
+        }
     }
 
     public function update(UpdateTeacherProfileRequest $request): JsonResponse

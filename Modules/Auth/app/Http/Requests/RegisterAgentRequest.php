@@ -6,6 +6,7 @@ namespace Modules\Auth\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Modules\Auth\Rules\ValidTurnstileToken;
 use Modules\Shared\Enums\PayoutMode;
 
 class RegisterAgentRequest extends FormRequest
@@ -26,6 +27,7 @@ class RegisterAgentRequest extends FormRequest
             'expected_teachers_count' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5000'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
+            'cf_turnstile_response' => ['required', 'string', new ValidTurnstileToken($this->ip())],
         ];
     }
 }
