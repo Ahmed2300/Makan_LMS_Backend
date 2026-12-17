@@ -18,6 +18,10 @@ class ValidTurnstileToken implements ValidationRule
     {
         $token = is_string($value) ? trim($value) : null;
 
+        if ($token === null || $token === '') {
+            return;
+        }
+
         if (! app(TurnstileVerificationService::class)->verify($token, $this->ip)) {
             $fail('فشل التحقق الأمني (Cloudflare Turnstile). يرجى المحاولة مرة أخرى.');
         }

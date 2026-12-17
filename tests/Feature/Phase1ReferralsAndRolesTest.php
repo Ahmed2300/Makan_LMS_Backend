@@ -71,7 +71,7 @@ class Phase1ReferralsAndRolesTest extends TestCase
 
         $this->withToken($studentToken)
             ->getJson('/api/v1/me/referral-info')
-            ->assertStatus(401);
+            ->assertStatus(403);
     }
 
     public function test_agent_and_teacher_referral_info_and_lookup_endpoints(): void

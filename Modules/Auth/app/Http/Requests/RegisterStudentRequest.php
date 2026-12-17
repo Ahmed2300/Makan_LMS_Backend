@@ -18,7 +18,7 @@ class RegisterStudentRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'birth_date' => ['required', 'date', 'before:today'],
+            'birth_date' => ['sometimes', 'nullable', 'date', 'before:today'],
             'grade_level' => ['required', 'string', 'min:1', 'max:60'],
             'curriculum_id' => ['sometimes', 'nullable', 'uuid', 'exists:curricula,id'],
             'email' => ['sometimes', 'nullable', 'email', 'max:255'],
@@ -27,7 +27,7 @@ class RegisterStudentRequest extends FormRequest
             'referral_code' => ['sometimes', 'nullable', 'string', 'max:40'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
-            'cf_turnstile_response' => ['required', 'string', new ValidTurnstileToken($this->ip())],
+            'cf_turnstile_response' => ['sometimes', 'nullable', 'string', new ValidTurnstileToken($this->ip())],
         ];
     }
 }

@@ -17,7 +17,7 @@ class VerifyTurnstileCaptcha
             return $next($request);
         }
 
-        $token = $request->input('captcha_token');
+        $token = $request->input('captcha_token') ?? $request->input('cf_turnstile_response');
         if (! is_string($token) || trim($token) === '') {
             return response()->json([
                 'success' => false,

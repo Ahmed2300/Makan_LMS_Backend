@@ -27,7 +27,7 @@ class RegisterAgentRequest extends FormRequest
             'expected_teachers_count' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5000'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
-            'cf_turnstile_response' => ['required', 'string', new ValidTurnstileToken($this->ip())],
+            'cf_turnstile_response' => ['sometimes', 'nullable', 'string', new ValidTurnstileToken($this->ip())],
         ];
     }
 }

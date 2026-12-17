@@ -32,7 +32,8 @@ class StudentAuthService extends AbstractGuardAuthService
 
     public function register(array $data, ?string $ip = null): array
     {
-        if (Carbon::parse($data['birth_date'])->age < 16) {
+        $birthDate = filled($data['birth_date'] ?? null) ? (string) $data['birth_date'] : null;
+        if ($birthDate !== null && Carbon::parse($birthDate)->age < 16) {
             throw new HttpResponseException(response()->json([
                 'success' => false,
                 'error_code' => 'UNDER_16_REQUIRES_PARENT',
@@ -62,7 +63,7 @@ class StudentAuthService extends AbstractGuardAuthService
             $originTeacher = Teacher::query()->findOrFail($resolved['owner_id']);
         }
 
-        $student = DB::transaction(function () use ($data, $normalized, $originTeacher, $ip): Student {
+        $student = DB::transaction(function () use ($data, $normalized, $originTeacher, $ip, $birthDate): Student {
             $studentCode = $originTeacher
                 ? $this->codes->nextCode('student:teacher:'.$originTeacher->id, $originTeacher->teacher_code.'-S', 4)
                 : $this->codes->nextCode('student:direct', 'STD-', 4);
@@ -73,7 +74,7 @@ class StudentAuthService extends AbstractGuardAuthService
                 'curriculum_id' => $data['curriculum_id'] ?? null,
                 'name' => $data['name'],
                 'grade_level' => $data['grade_level'],
-                'birth_date' => $data['birth_date'],
+                'birth_date' => $birthDate,
                 'email_normalized' => $normalized['email_normalized'],
                 'phone_e164' => $normalized['phone_e164'],
                 'password_hash' => Hash::make($data['password']),

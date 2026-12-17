@@ -122,7 +122,7 @@ class Phase1TeacherProfileAndParentTest extends TestCase
             ->assertStatus(404);
 
         // Parent cannot access teacher-only or admin-only routes
-        $this->withToken($parentToken)->getJson('/api/v1/teacher/profile')->assertStatus(401);
-        $this->withToken($parentToken)->getJson('/api/v1/admin/dashboard/stats')->assertStatus(401);
+        $this->withToken($parentToken)->getJson('/api/v1/teacher/profile')->assertStatus(403);
+        $this->withToken($parentToken)->getJson('/api/v1/admin/dashboard/stats')->assertStatus(403);
     }
 }

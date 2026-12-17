@@ -6,6 +6,8 @@ namespace Modules\Shared\Services;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class ImgbbUploadService
@@ -29,7 +31,25 @@ class ImgbbUploadService
         $endpoint = (string) config('services.imgbb.endpoint', 'https://api.imgbb.com/1/upload');
 
         if ($apiKey === '') {
-            throw new RuntimeException('ImgBB API key is not configured.');
+            $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
+            $path = Storage::disk('public')->putFileAs('uploads', $file, $filename);
+
+            if (! is_string($path) || $path === '') {
+                throw new RuntimeException('Unable to store uploaded image locally.');
+            }
+
+            $baseUrl = rtrim((string) config('filesystems.disks.public.url', '/storage'), '/');
+            $url = $baseUrl.'/'.$path;
+
+            return [
+                'url' => $url,
+                'display_url' => $url,
+                'thumb_url' => null,
+                'delete_url' => null,
+                'width' => null,
+                'height' => null,
+                'size' => null,
+            ];
         }
 
         $contents = file_get_contents($file->getRealPath());

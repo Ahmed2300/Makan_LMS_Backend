@@ -155,9 +155,15 @@ class MultiGuardAuthController extends BaseApiController
 
     public function refresh(Request $request): JsonResponse
     {
-        $validated = $request->validate(['refresh_token' => ['required', 'string']]);
+        $refreshPlain = $request->input('refresh_token');
+        if (! is_string($refreshPlain) || trim($refreshPlain) === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Refresh token is required.',
+            ], 401);
+        }
 
-        return $this->ok(AbstractGuardAuthService::refreshAccessToken($validated['refresh_token']), 'Token refreshed.');
+        return $this->ok(AbstractGuardAuthService::refreshAccessToken($refreshPlain), 'Token refreshed.');
     }
 
     public function logout(Request $request): JsonResponse

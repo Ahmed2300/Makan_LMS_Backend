@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Modules\Admin\Models\PlatformSetting;
 use Modules\Auth\Models\Admin;
@@ -179,6 +180,13 @@ class DatabaseSeeder extends Seeder
                 'description' => 'Operational accounts & Law 151/2020 settings (OQ-09, OQ-14)',
                 'is_public' => true,
             ],
+            [
+                'key' => 'teacher_requires_agent_referral',
+                'category' => 'auth_and_security',
+                'value_json' => false,
+                'description' => 'Whether teacher registration requires an active agent referral code.',
+                'is_public' => true,
+            ],
         ];
 
         foreach ($settings as $item) {
@@ -187,5 +195,7 @@ class DatabaseSeeder extends Seeder
                 array_merge($item, ['updated_by' => $admin->id, 'updated_at' => now()])
             );
         }
+
+        Cache::forget('platform_settings:public');
     }
 }

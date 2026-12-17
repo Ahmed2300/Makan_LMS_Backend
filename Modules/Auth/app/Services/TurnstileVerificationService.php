@@ -17,9 +17,6 @@ class TurnstileVerificationService
 
         $secretKey = (string) config('services.turnstile.secret_key', '');
         if ($secretKey === '') {
-            if (app()->runningUnitTests()) {
-                return true;
-            }
             Log::warning('Turnstile secret key is not configured.');
 
             return false;

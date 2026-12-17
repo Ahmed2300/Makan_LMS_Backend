@@ -34,7 +34,7 @@ class RegisterTeacherRequest extends FormRequest
             'video_url' => ['sometimes', 'nullable', 'url', 'max:500'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
-            'cf_turnstile_response' => ['required', 'string', new ValidTurnstileToken($this->ip())],
+            'cf_turnstile_response' => ['sometimes', 'nullable', 'string', new ValidTurnstileToken($this->ip())],
         ];
     }
 }

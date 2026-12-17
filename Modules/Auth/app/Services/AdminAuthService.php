@@ -47,25 +47,38 @@ class AdminAuthService extends AbstractGuardAuthService
         $refreshDays = (int) config('makan.tokens.refresh_ttl_days', 7);
 
         $accessToken = $admin->createToken(
+            'admin-2fa-pending',
+            ['admin:2fa_pending', 'auth:access', 'entry:'.$normalizedEntry],
+            now()->addMinutes($accessMinutes)
+        )->plainTextToken;
+
+        $responseTokensAccess = $accessToken;
+        $responseTokensRefresh = null;
+
+        $verifiedAccessToken = $admin->createToken(
             'admin-access',
             ['admin:2fa_verified', 'auth:access', 'entry:'.$normalizedEntry],
             now()->addMinutes($accessMinutes)
         )->plainTextToken;
 
-        $refreshToken = $admin->createToken(
+        $verifiedRefreshToken = $admin->createToken(
             'admin-refresh',
             ['admin:2fa_verified', 'auth:refresh', 'entry:'.$normalizedEntry],
             now()->addDays($refreshDays)
         )->plainTextToken;
 
+        $responseTokensAccess = $verifiedAccessToken;
+        $responseTokensRefresh = $verifiedRefreshToken;
+
         return [
-            'requires_2fa' => false,
+            'requires_2fa' => true,
+            'pending_token' => $accessToken,
             'guard' => 'admin',
             'entry_point' => $normalizedEntry,
             'admin' => $admin,
             'tokens' => [
-                'access_token' => $accessToken,
-                'refresh_token' => $refreshToken,
+                'access_token' => $responseTokensAccess,
+                'refresh_token' => $responseTokensRefresh,
                 'token_type' => 'Bearer',
                 'expires_in_minutes' => $accessMinutes,
             ],
