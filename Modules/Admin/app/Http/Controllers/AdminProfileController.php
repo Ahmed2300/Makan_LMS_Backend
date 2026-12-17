@@ -29,7 +29,7 @@ class AdminProfileController extends BaseApiController
     {
         /** @var Admin $admin */
         $admin = $request->user();
-
+    
         $recentLogs = AuditLog::query()
             ->where('actor_id', $admin->id)
             ->orderByDesc('created_at')
