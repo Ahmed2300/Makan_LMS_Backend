@@ -32,7 +32,7 @@ class EloquentApprovalRepository implements ApprovalRepositoryInterface
     public function paginatePending(?string $targetType = null, int $perPage = 20): LengthAwarePaginator
     {
         return ApprovalRequest::query()
-            ->when($targetType, fn ($q) => $q->where('target_type', $targetType))
+            ->when($targetType, fn ($query) => $query->where('target_type', $targetType))
             ->where('status', ApprovalStatus::PendingApproval->value)
             ->orderBy('created_at')
             ->paginate($perPage);

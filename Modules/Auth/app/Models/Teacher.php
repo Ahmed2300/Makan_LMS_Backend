@@ -14,6 +14,7 @@ use Modules\Shared\Enums\GuardType;
 use Modules\StudentsAndParents\Models\Curriculum;
 use Modules\Teachers\Models\MediaAsset;
 use Modules\Teachers\Models\Subject;
+use Modules\Teachers\Models\TeacherDocument;
 use Modules\Teachers\Models\TeacherPricing;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -77,6 +78,11 @@ class Teacher extends Authenticatable implements HasMedia
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class, 'agent_id');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(TeacherDocument::class, 'teacher_id');
     }
 
     public function curricula(): BelongsToMany

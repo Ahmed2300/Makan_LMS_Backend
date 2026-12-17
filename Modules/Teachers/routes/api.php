@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Teachers\Http\Controllers\TeacherDirectoryController;
+use Modules\Teachers\Http\Controllers\TeacherDocumentController;
 use Modules\Teachers\Http\Controllers\TeacherProfileController;
 
 Route::prefix('v1')->group(function (): void {
@@ -12,7 +13,7 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::prefix('teacher')
-        ->middleware('auth.multi:teacher')
+        ->middleware(['auth.multi:teacher', 'role:teacher'])
         ->group(function (): void {
             Route::get('/profile', [TeacherProfileController::class, 'show']);
             Route::put('/profile', [TeacherProfileController::class, 'update']);
@@ -20,5 +21,10 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/profile/cover', [TeacherProfileController::class, 'uploadCover']);
             Route::post('/pricing', [TeacherProfileController::class, 'storePricing']);
             Route::delete('/pricing/{id}', [TeacherProfileController::class, 'destroyPricing']);
+
+            Route::get('/documents', [TeacherDocumentController::class, 'index']);
+            Route::post('/documents', [TeacherDocumentController::class, 'store']);
+            Route::delete('/documents/{id}', [TeacherDocumentController::class, 'destroy']);
+            Route::get('/documents/{id}/file', [TeacherDocumentController::class, 'file']);
         });
 });

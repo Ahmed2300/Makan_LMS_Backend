@@ -7,6 +7,7 @@ use Modules\Admin\Http\Controllers\AdminDashboardController;
 use Modules\Admin\Http\Controllers\AdminProfileController;
 use Modules\Admin\Http\Controllers\AdminRoleController;
 use Modules\Admin\Http\Controllers\AdminSettingController;
+use Modules\Admin\Http\Controllers\AdminTeacherDocumentController;
 use Modules\Admin\Http\Controllers\AdminUploadController;
 use Modules\Admin\Http\Controllers\AdminUserManagementController;
 use Modules\Admin\Http\Controllers\PublicSettingsController;
@@ -39,6 +40,9 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/teachers/{id}/approve', [AdminApprovalController::class, 'approveTeacher']);
             Route::patch('/teachers/{id}/reject', [AdminApprovalController::class, 'rejectTeacher']);
             Route::patch('/teachers/{id}/visibility', [AdminApprovalController::class, 'setTeacherVisibility']);
+
+            Route::get('/teachers/{id}/documents/{docId}/file', [AdminTeacherDocumentController::class, 'file']);
+            Route::patch('/teachers/{id}/documents/{docId}', [AdminTeacherDocumentController::class, 'review']);
 
             Route::get('/subjects', [AdminCatalogController::class, 'subjects']);
             Route::post('/subjects', [AdminCatalogController::class, 'storeSubject']);
