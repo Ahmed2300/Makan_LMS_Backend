@@ -10,13 +10,16 @@ use Illuminate\Validation\ValidationException;
 use Modules\Admin\DTOs\AccountActionDto;
 use Modules\Auth\Models\Admin;
 use Modules\Auth\Models\Agent;
+use Modules\Auth\Models\ParentGuardian;
 use Modules\Auth\Models\Student;
 use Modules\Auth\Models\Teacher;
 use Modules\Auth\Services\IdentityUniquenessService;
 use Modules\Shared\Contracts\AuditLoggerContract;
+use Modules\Shared\Contracts\CodeGeneratorContract;
 use Modules\Shared\Contracts\IdentityLookupContract;
 use Modules\Shared\Enums\ApprovalStatus;
 use Modules\Shared\Enums\GuardType;
+use Modules\Shared\Enums\PayoutMode;
 use Modules\Shared\Events\AccountModerated;
 use Spatie\Permission\Models\Role;
 
@@ -26,6 +29,7 @@ class AdminUserManagementService
         private readonly IdentityLookupContract $identities,
         private readonly IdentityUniquenessService $a03Guard,
         private readonly AuditLoggerContract $audit,
+        private readonly CodeGeneratorContract $codes,
     ) {}
 
     /**
@@ -98,6 +102,107 @@ class AdminUserManagementService
             );
 
             return $newAdmin;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function createPlatformUser(Admin $actor, array $data, ?string $ip = null): array
+    {
+        $guard = GuardType::from((string) $data['guard']);
+        $normalized = $this->a03Guard->assertUniqueAcrossAllGuards(
+            (string) $data['email'],
+            (string) $data['phone'],
+            $guard,
+            $ip
+        );
+
+        $autoApprove = (bool) ($data['auto_approve'] ?? true);
+        $status = $autoApprove ? ApprovalStatus::Active : ApprovalStatus::PendingApproval;
+
+        return DB::transaction(function () use ($actor, $guard, $data, $normalized, $status, $autoApprove, $ip): array {
+            $name = trim((string) $data['name']);
+            $passwordHash = Hash::make((string) $data['password']);
+
+            if ($guard === GuardType::Agent) {
+                $code = $autoApprove ? $this->codes->nextCode('agent', 'AG-', 4) : null;
+                $user = Agent::query()->create([
+                    'agent_code' => $code,
+                    'name' => $name,
+                    'email_normalized' => $normalized['email_normalized'],
+                    'phone_e164' => $normalized['phone_e164'],
+                    'password_hash' => $passwordHash,
+                    'payout_mode' => PayoutMode::DirectToTeachers,
+                    'approval_status' => $status,
+                    'account_settings' => [],
+                    'consent_at' => now(),
+                ]);
+                $displayCode = $user->agent_code;
+            } elseif ($guard === GuardType::Teacher) {
+                $code = $this->codes->nextCode('teacher:direct', 'MK-T', 3);
+                $user = Teacher::query()->create([
+                    'teacher_code' => $code,
+                    'name' => $name,
+                    'email_normalized' => $normalized['email_normalized'],
+                    'phone_e164' => $normalized['phone_e164'],
+                    'password_hash' => $passwordHash,
+                    'specialty' => $data['specialty'] ?? null,
+                    'is_public_visible' => $autoApprove,
+                    'approval_status' => $status,
+                    'account_settings' => [],
+                    'consent_at' => now(),
+                ]);
+                $displayCode = $user->teacher_code;
+            } elseif ($guard === GuardType::Parent) {
+                $code = $this->codes->nextCode('parent', 'PAR-', 4);
+                $user = ParentGuardian::query()->create([
+                    'parent_code' => $code,
+                    'name' => $name,
+                    'email_normalized' => $normalized['email_normalized'],
+                    'phone_e164' => $normalized['phone_e164'],
+                    'password_hash' => $passwordHash,
+                    'preferred_channel' => 'whatsapp',
+                    'account_settings' => [],
+                    'consent_at' => now(),
+                ]);
+                $displayCode = $user->parent_code;
+            } else {
+                $code = $this->codes->nextCode('student:direct', 'STD-', 4);
+                $user = Student::query()->create([
+                    'student_code' => $code,
+                    'name' => $name,
+                    'email_normalized' => $normalized['email_normalized'],
+                    'phone_e164' => $normalized['phone_e164'],
+                    'password_hash' => $passwordHash,
+                    'grade_level' => trim((string) ($data['grade_level'] ?? 'الصف الأول الإعدادي')),
+                    'account_settings' => [],
+                    'consent_at' => now(),
+                ]);
+                $displayCode = $user->student_code;
+            }
+
+            $this->audit->log(
+                action: 'admin.user.created',
+                actorType: 'admin',
+                actorId: $actor->id,
+                targetType: $guard->value,
+                targetId: (string) $user->id,
+                meta: ['guard' => $guard->value, 'display_code' => $displayCode, 'email' => $normalized['email_normalized']],
+                ip: $ip,
+            );
+
+            return [
+                'id' => $user->id,
+                'guard' => $guard->value,
+                'name' => $user->name,
+                'email_normalized' => $normalized['email_normalized'],
+                'phone_e164' => $normalized['phone_e164'],
+                'display_code' => $displayCode,
+                'approval_status' => $status->value,
+                'created_at' => $user->created_at?->toIso8601String(),
+            ];
         });
     }
 

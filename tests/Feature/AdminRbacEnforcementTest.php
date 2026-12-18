@@ -86,4 +86,63 @@ class AdminRbacEnforcementTest extends TestCase
         $this->assertSame('support_agent', $opsAdmin->rbac_role);
         $this->withToken($opsToken)->getJson('/api/v1/admin/subjects')->assertStatus(403);
     }
+
+    public function test_admin_can_create_platform_users_and_support_agent_is_forbidden(): void
+    {
+        $superAdmin = Admin::query()->firstOrFail();
+        $superToken = $superAdmin->createToken('super-token')->plainTextToken;
+
+        $teacherRes = $this->withToken($superToken)->postJson('/api/v1/admin/users', [
+            'guard' => 'teacher',
+            'name' => 'أ. طارق محمود',
+            'email' => 'tarek.admincreated@example.com',
+            'phone' => '+201088880001',
+            'password' => 'Secret#2026!',
+            'specialty' => 'الرياضيات',
+            'auto_approve' => true,
+        ])->assertStatus(201);
+
+        $teacherRes->assertJsonPath('data.guard', 'teacher')
+            ->assertJsonPath('data.approval_status', 'ACTIVE');
+        $this->assertNotEmpty($teacherRes->json('data.display_code'));
+
+        $studentRes = $this->withToken($superToken)->postJson('/api/v1/admin/users', [
+            'guard' => 'student',
+            'name' => 'يوسف خالد',
+            'email' => 'youssef.admincreated@example.com',
+            'phone' => '+201088880002',
+            'password' => 'Secret#2026!',
+            'grade_level' => 'الصف الأول الثانوي',
+        ])->assertStatus(201);
+
+        $studentRes->assertJsonPath('data.guard', 'student')
+            ->assertJsonPath('data.approval_status', 'ACTIVE');
+        $this->assertStringStartsWith('STD-', (string) $studentRes->json('data.display_code'));
+
+        // Verify newly created users appear in GET /api/v1/admin/users
+        $listRes = $this->withToken($superToken)->getJson('/api/v1/admin/users')->assertStatus(200);
+        $emails = collect($listRes->json('data'))->pluck('email_normalized')->all();
+        $this->assertContains('tarek.admincreated@example.com', $emails);
+        $this->assertContains('youssef.admincreated@example.com', $emails);
+
+        // Support agent without admin.users.activate permission gets 403
+        $supportCreate = $this->withToken($superToken)->postJson('/api/v1/admin/admins', [
+            'name' => 'Support User',
+            'email' => 'support.usercheck@example.com',
+            'phone' => '+201088880003',
+            'password' => 'Secret#2026!',
+            'role' => 'support_agent',
+        ])->assertStatus(201);
+
+        $supportAdmin = Admin::query()->findOrFail($supportCreate->json('data.id'));
+        $supportToken = $supportAdmin->createToken('support-token')->plainTextToken;
+
+        $this->withToken($supportToken)->postJson('/api/v1/admin/users', [
+            'guard' => 'parent',
+            'name' => 'ولي أمر',
+            'email' => 'parent.forbidden@example.com',
+            'phone' => '+201088880004',
+            'password' => 'Secret#2026!',
+        ])->assertStatus(403);
+    }
 }

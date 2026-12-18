@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Modules\Admin\DTOs\AccountActionDto;
 use Modules\Admin\Http\Requests\SoftDeleteUserRequest;
 use Modules\Admin\Http\Requests\StoreAdminRequest;
+use Modules\Admin\Http\Requests\StorePlatformUserRequest;
 use Modules\Admin\Http\Requests\SuspendAccountRequest;
 use Modules\Admin\Services\AdminUserManagementService;
 use Modules\Shared\Enums\GuardType;
@@ -48,6 +49,17 @@ class AdminUserManagementController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         return $this->ok($this->users->list($request->query('guard'), $request->query('status')));
+    }
+
+    public function storeUser(StorePlatformUserRequest $request): JsonResponse
+    {
+        $created = $this->users->createPlatformUser(
+            $request->user(),
+            $request->validated(),
+            $request->ip()
+        );
+
+        return $this->created($created, 'تم إضافة المستخدم بنجاح.');
     }
 
     public function suspend(SuspendAccountRequest $request, string $guard, string $id): JsonResponse
