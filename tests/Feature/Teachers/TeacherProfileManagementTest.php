@@ -26,7 +26,7 @@ class TeacherProfileManagementTest extends TestCase
             'email_normalized' => 'draft.teacher@example.com',
             'phone_e164' => '+201000000201',
             'password_hash' => Hash::make('Password123!'),
-            'approval_status' => ApprovalStatus::PendingApproval,
+            'approval_status' => ApprovalStatus::Active,
             'is_public_visible' => false,
             'consent_at' => now(),
         ]);
@@ -74,7 +74,7 @@ class TeacherProfileManagementTest extends TestCase
         ]);
     }
 
-    public function test_teacher_can_submit_profile_for_review_and_enqueue_approval(): void
+    public function test_pending_teacher_cannot_submit_profile_before_approval(): void
     {
         $teacher = Teacher::query()->create([
             'teacher_code' => 'MK-T102',
@@ -99,13 +99,7 @@ class TeacherProfileManagementTest extends TestCase
             'submit_for_review' => true,
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('success', true);
-
-        $this->assertDatabaseHas('approval_requests', [
-            'target_type' => 'teacher',
-            'target_id' => $teacher->id,
-        ]);
+        $response->assertStatus(403);
     }
 
     public function test_teacher_can_upload_avatar_and_cover_images(): void

@@ -17,7 +17,7 @@ Route::prefix('v1')
         });
 
         Route::prefix('messages')
-            ->middleware('role:parent,teacher')
+            ->middleware(['role:parent,teacher', 'approved'])
             ->group(function (): void {
                 Route::get('/conversations', [MessagingController::class, 'index']);
                 Route::post('/conversations', [MessagingController::class, 'storeConversation']);
