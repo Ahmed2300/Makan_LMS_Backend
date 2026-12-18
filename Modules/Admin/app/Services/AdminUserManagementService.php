@@ -64,22 +64,27 @@ class AdminUserManagementService
             $ip
         );
 
-        $roleName = (string) ($data['rbac_role'] ?? 'super_admin');
+        $requestedRole = (string) ($data['rbac_role'] ?? $data['role'] ?? 'super_admin');
+        $spatieRoleMap = [
+            'moderator' => 'operations_manager',
+            'support' => 'support_agent',
+        ];
+        $spatieRoleName = $spatieRoleMap[$requestedRole] ?? $requestedRole;
 
-        return DB::transaction(function () use ($actor, $data, $normalized, $roleName, $ip): Admin {
+        return DB::transaction(function () use ($actor, $data, $normalized, $requestedRole, $spatieRoleName, $ip): Admin {
             $newAdmin = Admin::query()->create([
                 'name' => trim((string) $data['name']),
                 'email_normalized' => $normalized['email_normalized'],
                 'phone_e164' => $normalized['phone_e164'],
                 'password_hash' => Hash::make((string) $data['password']),
                 'two_factor_secret' => '',
-                'rbac_role' => $roleName,
+                'rbac_role' => $requestedRole,
                 'is_active' => true,
                 'account_settings' => [],
             ]);
 
-            if (Role::query()->where('name', $roleName)->where('guard_name', 'admin')->exists()) {
-                $newAdmin->assignRole($roleName);
+            if (Role::query()->where('name', $spatieRoleName)->where('guard_name', 'admin')->exists()) {
+                $newAdmin->assignRole($spatieRoleName);
             }
 
             $this->audit->log(
@@ -88,7 +93,7 @@ class AdminUserManagementService
                 actorId: $actor->id,
                 targetType: 'admin',
                 targetId: $newAdmin->id,
-                meta: ['rbac_role' => $roleName, 'email' => $newAdmin->email_normalized],
+                meta: ['rbac_role' => $requestedRole, 'spatie_role' => $spatieRoleName, 'email' => $newAdmin->email_normalized],
                 ip: $ip,
             );
 
