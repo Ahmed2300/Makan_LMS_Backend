@@ -27,6 +27,8 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('admin.rbac:admin.roles.manage');
             Route::post('/admins', [AdminUserManagementController::class, 'storeAdmin'])
                 ->middleware('admin.rbac:admin.roles.manage');
+            Route::post('/admins/{id}/reset-password', [AdminUserManagementController::class, 'resetAdminPassword'])
+                ->middleware('admin.rbac:admin.roles.manage');
 
             Route::get('/users', [AdminUserManagementController::class, 'index'])
                 ->middleware('admin.rbac:admin.users.view');

@@ -7,10 +7,12 @@ namespace Modules\Admin\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Admin\DTOs\AccountActionDto;
+use Modules\Admin\Http\Requests\ResetAdminPasswordRequest;
 use Modules\Admin\Http\Requests\SoftDeleteUserRequest;
 use Modules\Admin\Http\Requests\StoreAdminRequest;
 use Modules\Admin\Http\Requests\StorePlatformUserRequest;
 use Modules\Admin\Http\Requests\SuspendAccountRequest;
+use Modules\Admin\Http\Resources\AdminResource;
 use Modules\Admin\Services\AdminUserManagementService;
 use Modules\Shared\Enums\GuardType;
 use Modules\Shared\Http\Controllers\BaseApiController;
@@ -21,9 +23,21 @@ class AdminUserManagementController extends BaseApiController
         private readonly AdminUserManagementService $users,
     ) {}
 
-    public function admins(): JsonResponse
+    public function admins(Request $request): JsonResponse
     {
-        return $this->ok($this->users->listAdmins());
+        return $this->ok($this->users->listAdmins($request->user()));
+    }
+
+    public function resetAdminPassword(ResetAdminPasswordRequest $request, string $id): JsonResponse
+    {
+        $this->users->resetAdminPassword(
+            $request->user(),
+            $id,
+            $request->validated('new_password'),
+            $request->ip()
+        );
+
+        return $this->ok(null, 'Admin password reset and all sessions revoked.');
     }
 
     public function storeAdmin(StoreAdminRequest $request): JsonResponse
@@ -34,16 +48,10 @@ class AdminUserManagementController extends BaseApiController
             $request->ip()
         );
 
-        return $this->created([
-            'id' => $admin->id,
-            'guard' => 'admin',
-            'name' => $admin->name,
-            'email_normalized' => $admin->email_normalized,
-            'phone_e164' => $admin->phone_e164,
-            'rbac_role' => $admin->rbac_role,
-            'is_active' => $admin->is_active,
-            'created_at' => $admin->created_at?->toIso8601String(),
-        ], 'تم إضافة مدير النظام بنجاح.');
+        return $this->created(
+            (new AdminResource($admin->load('roles')))->resolve($request),
+            'تم إضافة مدير النظام بنجاح.'
+        );
     }
 
     public function index(Request $request): JsonResponse

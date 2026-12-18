@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Modules\Admin\DTOs\AccountActionDto;
+use Modules\Admin\Http\Resources\AdminResource;
 use Modules\Auth\Models\Admin;
 use Modules\Auth\Models\Agent;
 use Modules\Auth\Models\ParentGuardian;
@@ -33,27 +34,37 @@ class AdminUserManagementService
     ) {}
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<string, mixed>
      */
-    public function listAdmins(): array
+    public function listAdmins(Admin $actor, int $perPage = 25): array
     {
-        return Admin::query()
+        $actorRank = $this->resolveAdminRoleRank($actor);
+
+        $paginator = Admin::query()
+            ->with('roles')
             ->whereNull('deleted_at')
             ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (Admin $a): array => [
-                'id' => $a->id,
-                'guard' => 'admin',
-                'name' => $a->name,
-                'email_normalized' => $a->email_normalized,
-                'phone_e164' => $a->phone_e164,
-                'rbac_role' => $a->rbac_role,
-                'is_active' => $a->is_active,
-                'approval_status' => $a->is_active ? 'ACTIVE' : 'SUSPENDED',
-                'created_at' => $a->created_at?->toIso8601String(),
-            ])
+            ->orderByDesc('id')
+            ->cursorPaginate($perPage);
+
+        $items = collect($paginator->items())
+            ->map(function (Admin $a) use ($actor, $actorRank): array {
+                $isSelf = $a->id === $actor->id;
+                $canManage = ! $isSelf && $actorRank > $this->resolveAdminRoleRank($a);
+
+                return (new AdminResource($a, $isSelf, $canManage))->resolve();
+            })
             ->values()
             ->all();
+
+        return [
+            'items' => $items,
+            'meta' => [
+                'per_page' => $paginator->perPage(),
+                'next_cursor' => $paginator->nextCursor()?->encode(),
+                'prev_cursor' => $paginator->previousCursor()?->encode(),
+            ],
+        ];
     }
 
     /**
@@ -241,6 +252,9 @@ class AdminUserManagementService
         if (! $target) {
             abort(404, 'Account not found.');
         }
+        if ($target instanceof Admin) {
+            $this->assertCanManageAdmin($admin, $target);
+        }
 
         DB::transaction(function () use ($admin, $guard, $target, $dto): void {
             if ($target instanceof Agent || $target instanceof Teacher) {
@@ -265,6 +279,9 @@ class AdminUserManagementService
         $target = $this->identities->findByGuardAndId($guard, $targetId);
         if (! $target) {
             abort(404, 'Account not found.');
+        }
+        if ($target instanceof Admin) {
+            $this->assertCanManageAdmin($admin, $target);
         }
 
         DB::transaction(function () use ($admin, $guard, $target): void {
@@ -294,6 +311,9 @@ class AdminUserManagementService
         if (! $target) {
             abort(404, 'Account not found.');
         }
+        if ($target instanceof Admin) {
+            $this->assertCanManageAdmin($admin, $target);
+        }
 
         DB::transaction(function () use ($admin, $guard, $target, $dto): void {
             if ($target instanceof Teacher) {
@@ -316,6 +336,9 @@ class AdminUserManagementService
         if (! $target) {
             abort(404, 'Account not found.');
         }
+        if ($target instanceof Admin) {
+            $this->assertCanManageAdmin($admin, $target);
+        }
 
         DB::transaction(function () use ($admin, $guard, $target, $newPassword): void {
             $target->password_hash = Hash::make($newPassword);
@@ -327,5 +350,82 @@ class AdminUserManagementService
 
             event(new AccountModerated($admin->id, 'account.password_reset_by_admin', $guard->value, $target->id));
         });
+    }
+
+    public function resetAdminPassword(Admin $actor, string $targetId, string $newPassword, ?string $ip = null): void
+    {
+        if ($actor->id === $targetId) {
+            throw ValidationException::withMessages([
+                'id' => 'Admins cannot reset their own password from this endpoint.',
+            ]);
+        }
+
+        $target = Admin::query()->whereNull('deleted_at')->find($targetId);
+        if (! $target) {
+            abort(404, 'Admin not found.');
+        }
+
+        $this->assertCanManageAdmin($actor, $target);
+
+        DB::transaction(function () use ($actor, $target, $newPassword, $ip): void {
+            $target->password_hash = Hash::make($newPassword);
+            $target->save();
+            $target->tokens()->delete();
+
+            $this->audit->log(
+                action: 'admin.password_reset_by_admin',
+                actorType: 'admin',
+                actorId: $actor->id,
+                targetType: 'admin',
+                targetId: $target->id,
+                meta: [
+                    'actor_id' => $actor->id,
+                    'target_id' => $target->id,
+                    'actor_role' => $this->resolveAdminRoleName($actor),
+                    'target_role' => $this->resolveAdminRoleName($target),
+                ],
+                ip: $ip,
+            );
+        });
+    }
+
+    private function assertCanManageAdmin(Admin $actor, Admin $target): void
+    {
+        if ($this->resolveAdminRoleRank($actor) <= $this->resolveAdminRoleRank($target)) {
+            abort(403, 'Insufficient role hierarchy to manage this admin.');
+        }
+    }
+
+    private function resolveAdminRoleName(Admin $admin): string
+    {
+        $roles = $admin->getRoleNames();
+        if ($roles->isNotEmpty()) {
+            return (string) $roles->first();
+        }
+
+        return (string) ($admin->rbac_role ?? 'support_agent');
+    }
+
+    private function resolveAdminRoleRank(Admin $admin): int
+    {
+        $roleNames = $admin->getRoleNames();
+        if ($roleNames->isEmpty() && ! empty($admin->rbac_role)) {
+            $roleNames = collect([(string) $admin->rbac_role]);
+        }
+
+        $highest = 0;
+        foreach ($roleNames as $roleName) {
+            $rank = match ((string) $roleName) {
+                'super_admin' => 3,
+                'operations_manager', 'moderator' => 2,
+                'support_agent', 'support' => 1,
+                default => 0,
+            };
+            if ($rank > $highest) {
+                $highest = $rank;
+            }
+        }
+
+        return $highest;
     }
 }

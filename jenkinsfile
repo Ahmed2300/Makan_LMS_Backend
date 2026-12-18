@@ -1,0 +1,175 @@
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'GIT_BRANCH', defaultValue: 'main', description: 'Git branch to checkout and build')
+        string(name: 'GIT_REPO_URL', defaultValue: 'git@github.com:Ahmed2300/Makan_LMS_Backend.git', description: 'Git SSH Repository URL')
+        string(name: 'PROD_HOST', defaultValue: '213.199.43.228', description: 'Production server IP or Hostname')
+        string(name: 'PROD_USER', defaultValue: 'root', description: 'SSH User on production server')
+        string(name: 'PROD_PORT', defaultValue: '22', description: 'SSH Port on production server')
+        string(name: 'PROD_PATH', defaultValue: '/home/macan-production/backend', description: 'Production server application path')
+    }
+
+    triggers {
+        githubPush()
+    }
+
+    environment {
+        PROD_HOST = "${params.PROD_HOST}"
+        PROD_USER = "${params.PROD_USER}"
+        PROD_PORT = "${params.PROD_PORT}"
+        PROD_PATH = "${params.PROD_PATH}"
+        GIT_REPO_URL = "${params.GIT_REPO_URL}"
+        GIT_BRANCH = "${params.GIT_BRANCH}"
+        // Bypass SSH strict host key checking in non-interactive CI/CD runs
+        GIT_SSH_COMMAND = "ssh -o StrictHostKeyChecking=no"
+    }
+
+    stages {
+        stage("checkout") {
+            steps {
+                echo "Checking out branch ${params.GIT_BRANCH} from ${params.GIT_REPO_URL} via SSH..."
+                deleteDir()
+                sh """
+                    git clone --depth 1 -b ${params.GIT_BRANCH} ${params.GIT_REPO_URL} .
+                """
+            }
+        }
+
+        stage("preparing enviroment") {
+            steps {
+                echo 'Preparing environment configuration...'
+                sh '''
+                    if [ ! -f .env ]; then
+                        cp .env.example .env
+                    fi
+                    mkdir -p storage/framework/{sessions,views,cache}
+                    mkdir -p storage/logs
+                    mkdir -p bootstrap/cache
+                    mkdir -p database
+                    mkdir -p reports
+                    touch database/testing.sqlite
+                    chmod -R 775 storage bootstrap/cache
+                '''
+            }
+        }
+
+        stage("install backend dependencies") {
+            steps {
+                echo "Installing backend dependencies..."
+                sh """
+                    composer install --no-interaction --prefer-dist --optimize-autoloader
+                """
+            }
+        }
+
+        stage("check code style using pint") {
+            steps {
+                echo "Checking code style using Pint..."
+                sh """
+                    vendor/bin/pint --test || true
+                """
+            }
+        }
+
+        stage("running unit/feature tests") {
+            steps {
+                echo "Running unit/feature tests..."
+                sh """
+                    php artisan key:generate
+                    vendor/bin/phpunit --log-junit reports/phpunit.xml
+                """
+            }
+            post {
+                always {
+                    junit testResults: 'reports/phpunit.xml', allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('Deploy to Production') {
+            steps {
+                echo "Deploying branch ${params.GIT_BRANCH} to remote server: ${params.PROD_USER}@${params.PROD_HOST}:${params.PROD_PATH} via SSH..."
+                sh """
+                    ssh -o StrictHostKeyChecking=no -p ${params.PROD_PORT} ${params.PROD_USER}@${params.PROD_HOST} "bash -s" << 'EOF'
+                        set -e
+                        echo "Connected to production server \$(hostname)..."
+
+                        git config --global --add safe.directory ${params.PROD_PATH} || true
+                        cd ${params.PROD_PATH}
+
+                        # Clear stale bootstrap caches from dev environment
+                        rm -f bootstrap/cache/*.php
+
+                        # 1. Enable Maintenance Mode
+                        php artisan down --retry=60 || true
+
+                        # 2. Pull latest code via SSH
+                        export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no"
+                        git pull ${params.GIT_REPO_URL} ${params.GIT_BRANCH}
+
+                        # 3. Update Dependencies & Build Frontend Assets
+                        export COMPOSER_ALLOW_SUPERUSER=1
+                        composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-scripts
+                        rm -f bootstrap/cache/*.php
+                        php artisan package:discover --ansi
+                        if [ -f "package.json" ]; then
+                            npm ci && npm run build
+                        fi
+
+                        # 4. Run Migrations on Live Production Database
+                        php artisan migrate --force
+
+                        # 5. Clear & Rebuild Caches
+                        php artisan optimize:clear
+                        php artisan config:cache
+                        php artisan route:cache
+                        php artisan view:cache || true
+                        php artisan event:cache
+
+                        # 6. Restart Workers & Services
+                        php artisan queue:restart || true
+                        php artisan octane:reload || true
+                        php artisan reverb:restart || true
+
+                        # 7. Bring Application Back Online
+                        php artisan up
+
+                        # 8. Send WhatsApp Deployment Notification
+                        
+
+                        echo "Remote deployment successfully completed!"
+EOF
+                """
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'Cleaning up workspace artifacts...'
+            cleanWs deleteDirs: true, notFailBuild: true, patterns: [
+                [pattern: 'reports/**', type: 'INCLUDE'],
+                [pattern: '.phpunit.cache/**', type: 'INCLUDE']
+            ]
+        }
+        success {
+            echo "Build #${BUILD_NUMBER} completed and deployed successfully!"
+            sh """
+                ssh -o StrictHostKeyChecking=no -p ${params.PROD_PORT} ${params.PROD_USER}@${params.PROD_HOST} "bash -s" << 'EOF' || true
+                    cd ${params.PROD_PATH}
+                    php artisan deploy:notify-whatsapp --status=success --service="Backend API" --build-number="${BUILD_NUMBER}" --build-url="${BUILD_URL}" --branch="${params.GIT_BRANCH}" || true
+EOF
+            """
+        }
+        failure {
+            echo "Build #${BUILD_NUMBER} failed! Please check console output and test reports."
+            sh """
+                ssh -o StrictHostKeyChecking=no -p ${params.PROD_PORT} ${params.PROD_USER}@${params.PROD_HOST} "bash -s" << 'EOF' || true
+                    cd ${params.PROD_PATH}
+                    php artisan deploy:notify-whatsapp --status=failed --service="Backend API" --build-number="${BUILD_NUMBER}" --build-url="${BUILD_URL}" --branch="${params.GIT_BRANCH}" || true
+EOF
+            """
+        }
+    }
+}
