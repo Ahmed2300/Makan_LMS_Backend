@@ -35,9 +35,13 @@ return [
         ],
     ],
 
-    'imgbb' => [
-        'key' => env('IMGBB_API_KEY'),
-        'endpoint' => env('IMGBB_ENDPOINT', 'https://api.imgbb.com/1/upload'),
+    'r2' => [
+        'access_key_id' => env('R2_ACCESS_KEY_ID'),
+        'secret_access_key' => env('R2_SECRET_ACCESS_KEY'),
+        'bucket' => env('R2_BUCKET'),
+        'endpoint' => env('R2_ENDPOINT'),
+        'public_url' => env('R2_PUBLIC_URL'),
+        'region' => env('R2_REGION', 'auto'),
     ],
 
     'turnstile' => [

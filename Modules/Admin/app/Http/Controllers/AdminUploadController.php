@@ -7,24 +7,25 @@ namespace Modules\Admin\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Modules\Admin\Http\Requests\AdminUploadImageRequest;
 use Modules\Shared\Http\Controllers\BaseApiController;
-use Modules\Shared\Services\ImgbbUploadService;
+use Modules\Shared\Services\CloudflareR2UploadService;
 use RuntimeException;
 
 class AdminUploadController extends BaseApiController
 {
     public function __construct(
-        private readonly ImgbbUploadService $imgbb,
+        private readonly CloudflareR2UploadService $r2,
     ) {}
 
     public function uploadImage(AdminUploadImageRequest $request): JsonResponse
     {
         try {
-            $result = $this->imgbb->upload(
+            $result = $this->r2->upload(
                 $request->file('file'),
-                $request->string('name')->toString() ?: null
+                $request->string('name')->toString() ?: null,
+                'admins/uploads'
             );
 
-            return $this->created($result, 'Image uploaded to ImgBB.');
+            return $this->created($result, 'Image uploaded to Cloudflare R2.');
         } catch (RuntimeException $e) {
             return $this->error($e->getMessage(), 502);
         }

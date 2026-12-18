@@ -9,13 +9,13 @@ use Illuminate\Http\Request;
 use Modules\Auth\Models\Agent;
 use Modules\Shared\Contracts\AuditLoggerContract;
 use Modules\Shared\Http\Controllers\BaseApiController;
-use Modules\Shared\Services\ImgbbUploadService;
+use Modules\Shared\Services\CloudflareR2UploadService;
 use RuntimeException;
 
 class AgentProfileController extends BaseApiController
 {
     public function __construct(
-        private readonly ImgbbUploadService $imgbb,
+        private readonly CloudflareR2UploadService $r2,
         private readonly AuditLoggerContract $auditLogger,
     ) {}
 
@@ -29,9 +29,10 @@ class AgentProfileController extends BaseApiController
         $agent = $request->user();
 
         try {
-            $uploaded = $this->imgbb->upload(
+            $uploaded = $this->r2->upload(
                 $request->file('file'),
-                'agent-avatar-'.($agent->agent_code ?: $agent->id)
+                'agent-avatar-'.($agent->agent_code ?: $agent->id),
+                'agents/avatars'
             );
 
             $agent->update(['avatar_url' => $uploaded['url']]);
@@ -62,9 +63,10 @@ class AgentProfileController extends BaseApiController
         $agent = $request->user();
 
         try {
-            $uploaded = $this->imgbb->upload(
+            $uploaded = $this->r2->upload(
                 $request->file('file'),
-                'agent-cover-'.($agent->agent_code ?: $agent->id)
+                'agent-cover-'.($agent->agent_code ?: $agent->id),
+                'agents/covers'
             );
 
             $agent->update(['cover_url' => $uploaded['url']]);

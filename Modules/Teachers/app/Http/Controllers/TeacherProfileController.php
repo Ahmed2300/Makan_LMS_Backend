@@ -7,7 +7,7 @@ namespace Modules\Teachers\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Shared\Http\Controllers\BaseApiController;
-use Modules\Shared\Services\ImgbbUploadService;
+use Modules\Shared\Services\CloudflareR2UploadService;
 use Modules\Teachers\Http\Requests\StoreTeacherPricingRequest;
 use Modules\Teachers\Http\Requests\UpdateTeacherProfileRequest;
 use Modules\Teachers\Http\Requests\UploadTeacherMediaRequest;
@@ -19,7 +19,7 @@ class TeacherProfileController extends BaseApiController
 {
     public function __construct(
         private readonly TeacherProfileService $service,
-        private readonly ImgbbUploadService $imgbb,
+        private readonly CloudflareR2UploadService $r2,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -34,9 +34,10 @@ class TeacherProfileController extends BaseApiController
         $teacher = $request->user();
 
         try {
-            $uploaded = $this->imgbb->upload(
+            $uploaded = $this->r2->upload(
                 $request->file('file'),
-                'teacher-avatar-'.($teacher->teacher_code ?: $teacher->id)
+                'teacher-avatar-'.($teacher->teacher_code ?: $teacher->id),
+                'teachers/avatars'
             );
 
             $teacher->update(['avatar_url' => $uploaded['url']]);
@@ -52,9 +53,10 @@ class TeacherProfileController extends BaseApiController
         $teacher = $request->user();
 
         try {
-            $uploaded = $this->imgbb->upload(
+            $uploaded = $this->r2->upload(
                 $request->file('file'),
-                'teacher-cover-'.($teacher->teacher_code ?: $teacher->id)
+                'teacher-cover-'.($teacher->teacher_code ?: $teacher->id),
+                'teachers/covers'
             );
 
             $teacher->update(['cover_url' => $uploaded['url']]);
