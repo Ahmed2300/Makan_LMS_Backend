@@ -6,7 +6,6 @@ namespace Modules\Auth\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Modules\Auth\Rules\ValidTurnstileToken;
 
 class RegisterTeacherRequest extends FormRequest
 {
@@ -34,7 +33,8 @@ class RegisterTeacherRequest extends FormRequest
             'video_url' => ['sometimes', 'nullable', 'url', 'max:500'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
-            'cf_turnstile_response' => ['sometimes', 'nullable', 'string', new ValidTurnstileToken($this->ip())],
+            'cf_turnstile_response' => ['sometimes', 'nullable', 'string'],
+            'cf-turnstile-response' => ['sometimes', 'nullable', 'string'],
         ];
     }
 }

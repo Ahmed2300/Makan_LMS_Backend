@@ -15,17 +15,15 @@ class TurnstileVerificationService
             return false;
         }
 
-        $secretKey = (string) config('services.turnstile.secret_key', '');
+        $secretKey = trim((string) (config('services.turnstile.secret_key') ?: config('makan.captcha.secret_key', '')));
         if ($secretKey === '') {
             Log::warning('Turnstile secret key is not configured.');
 
             return false;
         }
 
-        $verifyUrl = (string) config(
-            'services.turnstile.verify_url',
-            'https://challenges.cloudflare.com/turnstile/v0/siteverify'
-        );
+        $verifyUrl = (string) (config('services.turnstile.verify_url')
+            ?: config('makan.captcha.verify_url', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'));
 
         try {
             $payload = [

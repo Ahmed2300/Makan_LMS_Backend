@@ -5,10 +5,13 @@ return [
     'frontend_url' => env('MAKAN_FRONTEND_URL', 'https://staging.makanedu.com'),
 
     'captcha' => [
-        'enabled' => env('MAKAN_CAPTCHA_ENABLED', false),
+        'enabled' => filter_var(
+            env('MAKAN_CAPTCHA_ENABLED', env('APP_ENV') === 'production'),
+            FILTER_VALIDATE_BOOLEAN
+        ),
         'provider' => env('MAKAN_CAPTCHA_PROVIDER', 'turnstile'),
-        'secret_key' => env('MAKAN_CAPTCHA_SECRET', ''),
-        'verify_url' => env('MAKAN_CAPTCHA_VERIFY_URL', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY', ''),
+        'verify_url' => env('TURNSTILE_VERIFY_URL', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'),
     ],
 
     'tokens' => [
