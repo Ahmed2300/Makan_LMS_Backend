@@ -8,7 +8,7 @@ use Modules\StudentsAndParents\Http\Controllers\ParentLinkController;
 Route::prefix('v1')->group(function (): void {
     Route::get('/lookups/curricula', [AccountDashboardController::class, 'curricula']);
 
-    Route::middleware('auth.multi:agent,teacher,student,parent,admin')->group(function (): void {
+    Route::middleware(['auth.multi:agent,teacher,student,parent,admin', 'approved'])->group(function (): void {
         Route::get('/me/dashboard', [AccountDashboardController::class, 'dashboard']);
         Route::put('/me/account-settings', [AccountDashboardController::class, 'updateSettings']);
         Route::put('/me/password', [AccountDashboardController::class, 'updatePassword'])
@@ -16,7 +16,7 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::prefix('agent')
-        ->middleware(['auth.multi', 'role:agent'])
+        ->middleware(['auth.multi', 'role:agent', 'approved'])
         ->group(function (): void {
             Route::get('/dashboard', [AccountDashboardController::class, 'agentDashboard']);
             Route::post('/profile/avatar', [AgentProfileController::class, 'uploadAvatar']);
@@ -24,7 +24,7 @@ Route::prefix('v1')->group(function (): void {
         });
 
     Route::prefix('teacher')
-        ->middleware(['auth.multi', 'role:teacher'])
+        ->middleware(['auth.multi', 'role:teacher', 'approved'])
         ->group(function (): void {
             Route::get('/dashboard', [AccountDashboardController::class, 'teacherDashboard']);
         });

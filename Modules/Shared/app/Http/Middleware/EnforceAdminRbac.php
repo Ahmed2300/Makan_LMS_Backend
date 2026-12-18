@@ -18,7 +18,7 @@ class EnforceAdminRbac
             return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
         }
 
-        if ($admin->rbac_role === 'super_admin' || $admin->hasRole('super_admin')) {
+        if ($admin->hasRole('super_admin')) {
             return $next($request);
         }
 

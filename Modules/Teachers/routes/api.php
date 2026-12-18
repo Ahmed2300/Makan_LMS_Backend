@@ -13,7 +13,7 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::prefix('teacher')
-        ->middleware(['auth.multi:teacher', 'role:teacher'])
+        ->middleware(['auth.multi:teacher', 'role:teacher', 'approved'])
         ->group(function (): void {
             Route::get('/profile', [TeacherProfileController::class, 'show']);
             Route::put('/profile', [TeacherProfileController::class, 'update']);

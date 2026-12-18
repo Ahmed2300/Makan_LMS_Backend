@@ -24,7 +24,8 @@ class StoreAdminRequest extends FormRequest
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'min:8', 'max:20'],
             'password' => ['required', 'string', 'min:8', 'max:120'],
-            'rbac_role' => ['sometimes', 'string', Rule::in(['super_admin', 'moderator', 'support'])],
+            'rbac_role' => ['sometimes', 'string', Rule::in(['super_admin', 'operations_manager', 'support_agent', 'moderator', 'support'])],
+            'role' => ['sometimes', 'string', Rule::exists('roles', 'name')->where('guard_name', 'admin')],
         ];
     }
 }

@@ -6,18 +6,25 @@ namespace Modules\Shared\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use Modules\Auth\Services\TurnstileVerificationService;
 use Symfony\Component\HttpFoundation\Response;
 
 class VerifyTurnstileCaptcha
 {
+    public function __construct(
+        private readonly TurnstileVerificationService $turnstile,
+    ) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! config('makan.captcha.enabled', false)) {
             return $next($request);
         }
 
-        $token = $request->input('captcha_token') ?? $request->input('cf_turnstile_response');
+        $token = $request->input('cf_turnstile_response')
+            ?? $request->input('cf-turnstile-response')
+            ?? $request->input('captcha_token');
+
         if (! is_string($token) || trim($token) === '') {
             return response()->json([
                 'success' => false,
@@ -25,13 +32,7 @@ class VerifyTurnstileCaptcha
             ], 422);
         }
 
-        $response = Http::asForm()->timeout(5)->post((string) config('makan.captcha.verify_url'), [
-            'secret' => (string) config('makan.captcha.secret_key', ''),
-            'response' => $token,
-            'remoteip' => $request->ip(),
-        ]);
-
-        if (! $response->successful() || ! $response->json('success', false)) {
+        if (! $this->turnstile->verify(trim($token), $request->ip())) {
             return response()->json([
                 'success' => false,
                 'message' => 'CAPTCHA verification failed.',

@@ -11,6 +11,7 @@ use Modules\Shared\Contracts\AuditLoggerContract;
 use Modules\Shared\Http\Controllers\BaseApiController;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class AdminRoleController extends BaseApiController
 {
@@ -60,7 +61,23 @@ class AdminRoleController extends BaseApiController
         ]);
 
         $targetAdmin = Admin::query()->findOrFail($id);
+
+        if ($targetAdmin->hasRole('super_admin') && ! in_array('super_admin', $validated['roles'], true)) {
+            $activeSuperAdmins = Admin::query()
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->role('super_admin')
+                ->count();
+
+            if ($activeSuperAdmins <= 1) {
+                return $this->error('Cannot remove the last active super_admin.', 422);
+            }
+        }
+
         $targetAdmin->syncRoles($validated['roles']);
+        $targetAdmin->rbac_role = $validated['roles'][0];
+        $targetAdmin->save();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->audit->log('admin.roles.synced', 'admin', $request->user()->id, 'admin', $targetAdmin->id, ['roles' => $validated['roles']]);
 
