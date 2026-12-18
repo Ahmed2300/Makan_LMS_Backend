@@ -14,6 +14,7 @@ use Modules\Auth\Models\ParentGuardian;
 use Modules\Auth\Models\Student;
 use Modules\Auth\Models\Teacher;
 use Modules\Auth\Services\IdentityUniquenessService;
+use Modules\Notifications\Services\InAppNotificationService;
 use Modules\Shared\Contracts\AuditLoggerContract;
 use Modules\Shared\Contracts\CodeGeneratorContract;
 use Modules\Shared\Enums\GuardType;
@@ -46,6 +47,18 @@ class ParentStudentService
             targetType: 'student',
             targetId: $student->id,
             meta: ['student_code' => $student->student_code],
+        );
+
+        app(InAppNotificationService::class)->notify(
+            recipientGuard: 'student',
+            recipientId: $student->id,
+            category: 'children',
+            iconType: 'link',
+            title: 'تم ربط حسابك بحساب ولي الأمر',
+            body: "تم ربط حسابك بحساب ولي الأمر ({$parent->name}) بنجاح.",
+            ctaLabel: 'فتح لوحة الطالب',
+            ctaHref: '/student/dashboard',
+            meta: ['parent_id' => $parent->id, 'parent_code' => $parent->parent_code],
         );
 
         return $link;
@@ -354,6 +367,20 @@ class ParentStudentService
         }
 
         if ($user instanceof Student) {
+            $linkedParents = ParentGuardian::query()
+                ->select('parents.id', 'parents.name', 'parents.parent_code')
+                ->join('parent_student_links', 'parent_student_links.parent_id', '=', 'parents.id')
+                ->where('parent_student_links.student_id', $user->id)
+                ->where('parent_student_links.status', 'ACTIVE')
+                ->get()
+                ->map(fn (ParentGuardian $p): array => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'parent_code' => $p->parent_code,
+                ])
+                ->values()
+                ->all();
+
             return [
                 'guard' => 'student',
                 'id' => $user->id,
@@ -362,6 +389,7 @@ class ParentStudentService
                 'grade_level' => $user->grade_level,
                 'must_change_password' => $user->must_change_password,
                 'origin_teacher_id' => $user->origin_teacher_id,
+                'linked_parents' => $linkedParents,
                 'account_settings' => $user->account_settings ?? [],
             ];
         }
