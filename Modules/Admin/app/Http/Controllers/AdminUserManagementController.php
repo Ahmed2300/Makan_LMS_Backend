@@ -12,6 +12,7 @@ use Modules\Admin\Http\Requests\SoftDeleteUserRequest;
 use Modules\Admin\Http\Requests\StoreAdminRequest;
 use Modules\Admin\Http\Requests\StorePlatformUserRequest;
 use Modules\Admin\Http\Requests\SuspendAccountRequest;
+use Modules\Admin\Http\Requests\UpdatePlatformUserRequest;
 use Modules\Admin\Http\Resources\AdminResource;
 use Modules\Admin\Services\AdminUserManagementService;
 use Modules\Shared\Enums\GuardType;
@@ -68,6 +69,24 @@ class AdminUserManagementController extends BaseApiController
         );
 
         return $this->created($created, 'تم إضافة المستخدم بنجاح.');
+    }
+
+    public function showUser(string $guard, string $id): JsonResponse
+    {
+        return $this->ok($this->users->getPlatformUser(GuardType::from($guard), $id));
+    }
+
+    public function updateUser(UpdatePlatformUserRequest $request, string $guard, string $id): JsonResponse
+    {
+        $updated = $this->users->updatePlatformUser(
+            $request->user(),
+            GuardType::from($guard),
+            $id,
+            $request->validated(),
+            $request->ip(),
+        );
+
+        return $this->ok($updated, 'تم تحديث بيانات المستخدم بنجاح.');
     }
 
     public function suspend(SuspendAccountRequest $request, string $guard, string $id): JsonResponse

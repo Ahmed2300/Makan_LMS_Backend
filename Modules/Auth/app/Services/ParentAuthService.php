@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Auth\Models\ParentGuardian;
 use Modules\Auth\Models\Student;
+use Modules\Auth\Models\Teacher;
 use Modules\Auth\Repositories\Contracts\GuardIdentityRepositoryInterface;
 use Modules\Shared\Contracts\CodeGeneratorContract;
 use Modules\Shared\Enums\GuardType;
@@ -40,8 +41,25 @@ class ParentAuthService extends AbstractGuardAuthService
             $ip
         );
 
-        $parent = DB::transaction(function () use ($data, $normalized, $ip): ParentGuardian {
+        $originTeacher = null;
+        if (! empty($data['referral_code'])) {
+            $resolved = $this->codes->validateReferralCode((string) $data['referral_code']);
+            if (! $resolved || $resolved['type'] !== 'teacher') {
+                throw new HttpResponseException(response()->json([
+                    'success' => false,
+                    'message' => 'Invalid teacher referral code.',
+                ], 422));
+            }
+            $originTeacher = Teacher::query()->findOrFail($resolved['owner_id']);
+        }
+
+        $parent = DB::transaction(function () use ($data, $normalized, $originTeacher, $ip): ParentGuardian {
             $parentCode = $this->codes->nextCode('parent', 'PAR-', 4);
+            $accountSettings = is_array($data['account_settings'] ?? null) ? $data['account_settings'] : [];
+            if ($originTeacher !== null) {
+                $accountSettings['origin_teacher_id'] = (string) $originTeacher->id;
+                $accountSettings['origin_teacher_code'] = (string) $originTeacher->teacher_code;
+            }
 
             $parent = ParentGuardian::query()->create([
                 'parent_code' => $parentCode,
@@ -50,7 +68,7 @@ class ParentAuthService extends AbstractGuardAuthService
                 'phone_e164' => $normalized['phone_e164'],
                 'password_hash' => Hash::make($data['password']),
                 'preferred_channel' => $data['preferred_channel'] ?? 'whatsapp',
-                'account_settings' => $data['account_settings'] ?? [],
+                'account_settings' => $accountSettings,
                 'consent_at' => now(),
             ]);
 

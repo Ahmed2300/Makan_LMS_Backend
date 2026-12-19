@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Modules\Teachers\Repositories\Eloquent;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Auth\Models\Teacher;
 use Modules\Shared\Enums\ApprovalStatus;
@@ -14,9 +16,9 @@ use Modules\Teachers\Repositories\Contracts\TeacherRepositoryInterface;
 
 class EloquentTeacherRepository implements TeacherRepositoryInterface
 {
-    public function findPublicVisibleByIdentifier(string $identifier): ?Teacher
+    public function findPublicVisibleByIdentifier(string $identifier, array $exclusivity = []): ?Teacher
     {
-        return Teacher::query()
+        $query = Teacher::query()
             ->with(['subjects', 'curricula', 'pricing', 'introVideo', 'media'])
             ->where('approval_status', ApprovalStatus::Active->value)
             ->where('is_public_visible', true)
@@ -25,13 +27,16 @@ class EloquentTeacherRepository implements TeacherRepositoryInterface
                 if (Str::isUuid($identifier)) {
                     $q->orWhere('id', $identifier);
                 }
-            })
-            ->first();
+            });
+
+        $this->applyExclusivityConstraint($query, $exclusivity);
+
+        return $query->first();
     }
 
-    public function paginatePublicVisible(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function paginatePublicVisible(array $filters, int $perPage = 15, array $exclusivity = []): LengthAwarePaginator
     {
-        return Teacher::query()
+        $query = Teacher::query()
             ->with(['subjects', 'curricula', 'pricing', 'introVideo', 'media'])
             ->where('approval_status', ApprovalStatus::Active->value)
             ->where('is_public_visible', true)
@@ -66,12 +71,53 @@ class EloquentTeacherRepository implements TeacherRepositoryInterface
                         ->orWhere('specialty', 'like', $term)
                         ->orWhere('bio', 'like', $term);
                 });
-            })
+            });
+
+        $this->applyExclusivityConstraint($query, $exclusivity);
+
+        return $query
             ->when(($filters['sort'] ?? 'newest') === 'experience',
                 fn ($q) => $q->orderByDesc('years_of_experience'),
                 fn ($q) => $q->orderByDesc('created_at')
             )
             ->paginate($perPage);
+    }
+
+    /**
+     * Keep own linked teacher(s) visible while hiding competing teachers with overlapping subjects/specialties.
+     *
+     * @param  array<string, mixed>  $exclusivity
+     */
+    private function applyExclusivityConstraint(Builder $query, array $exclusivity): void
+    {
+        $ownTeacherIds = $exclusivity['own_teacher_ids'] ?? [];
+        $lockedSubjectIds = $exclusivity['locked_subject_ids'] ?? [];
+        $lockedSpecialties = $exclusivity['locked_specialties'] ?? [];
+
+        if ($lockedSubjectIds === [] && $lockedSpecialties === []) {
+            return;
+        }
+
+        $query->where(function (Builder $sub) use ($ownTeacherIds, $lockedSubjectIds, $lockedSpecialties): void {
+            if ($ownTeacherIds !== []) {
+                $sub->whereIn('teachers.id', $ownTeacherIds);
+            }
+
+            $sub->orWhere(function (Builder $other) use ($ownTeacherIds, $lockedSubjectIds, $lockedSpecialties): void {
+                if ($ownTeacherIds !== []) {
+                    $other->whereNotIn('teachers.id', $ownTeacherIds);
+                }
+                if ($lockedSubjectIds !== []) {
+                    $other->whereDoesntHave('subjects', fn (Builder $sq) => $sq->whereIn('subjects.id', $lockedSubjectIds));
+                }
+                if ($lockedSpecialties !== []) {
+                    $other->where(function (Builder $sp) use ($lockedSpecialties): void {
+                        $sp->whereNull('teachers.specialty')
+                            ->orWhereNotIn(DB::raw('LOWER(TRIM(teachers.specialty))'), $lockedSpecialties);
+                    });
+                }
+            });
+        });
     }
 
     public function syncSubjects(Teacher $teacher, array $subjectIds): void

@@ -179,6 +179,8 @@ class ParentStudentService
                 ], 422));
             }
             $originTeacher = Teacher::query()->findOrFail($resolved['owner_id']);
+        } elseif (! empty($parent->account_settings['origin_teacher_id'])) {
+            $originTeacher = Teacher::query()->find((string) $parent->account_settings['origin_teacher_id']);
         }
 
         return DB::transaction(function () use ($parent, $data, $normalized, $originTeacher, $ip): array {

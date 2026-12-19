@@ -34,6 +34,12 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('admin.rbac:admin.users.view');
             Route::post('/users', [AdminUserManagementController::class, 'storeUser'])
                 ->middleware('admin.rbac:admin.users.activate');
+            Route::get('/users/{guard}/{id}', [AdminUserManagementController::class, 'showUser'])
+                ->whereIn('guard', ['agent', 'teacher', 'student', 'parent'])
+                ->middleware('admin.rbac:admin.users.view');
+            Route::put('/users/{guard}/{id}', [AdminUserManagementController::class, 'updateUser'])
+                ->whereIn('guard', ['agent', 'teacher', 'student', 'parent'])
+                ->middleware('admin.rbac:admin.users.activate');
             Route::patch('/users/{guard}/{id}/suspend', [AdminUserManagementController::class, 'suspend'])
                 ->whereIn('guard', ['agent', 'teacher', 'student', 'parent', 'admin'])
                 ->middleware('admin.rbac:admin.users.suspend');

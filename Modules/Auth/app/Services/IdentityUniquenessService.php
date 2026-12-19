@@ -21,11 +21,13 @@ class IdentityUniquenessService
         ?string $rawPhone,
         GuardType $attemptedGuard,
         ?string $ip = null,
+        ?GuardType $ignoreGuard = null,
+        ?string $ignoreId = null,
     ): array {
         $emailNorm = IdentityNormalizer::normalizeEmail($rawEmail);
         $phoneE164 = IdentityNormalizer::normalizePhoneE164($rawPhone);
 
-        if ($this->identities->existsEmailOrPhoneAnywhere($emailNorm, $phoneE164)) {
+        if ($this->identities->existsEmailOrPhoneAnywhere($emailNorm, $phoneE164, $ignoreGuard, $ignoreId)) {
             event(new A03DuplicateAttempted($attemptedGuard->value, $emailNorm, $phoneE164, $ip));
 
             throw new HttpResponseException(response()->json([

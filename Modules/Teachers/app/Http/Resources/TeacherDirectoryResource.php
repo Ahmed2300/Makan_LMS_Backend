@@ -61,6 +61,11 @@ class TeacherDirectoryResource extends JsonResource
             $payload['is_public_visible'] = $this->is_public_visible;
         }
 
+        if ($request->attributes->get('exclusivity_is_scoped_viewer') === true) {
+            $ownTeacherIds = $request->attributes->get('exclusivity_own_teacher_ids', []);
+            $payload['is_assigned_teacher'] = is_array($ownTeacherIds) && in_array((string) $this->id, $ownTeacherIds, true);
+        }
+
         // FR-DIR-001: Strip pricing completely from JSON for unauthenticated visitors
         if ($isAuthenticated) {
             $payload['price_per_session'] = $this->price_per_session;

@@ -23,6 +23,7 @@ class RegisterParentRequest extends FormRequest
             'password' => ['required', 'string', 'min:8', 'max:120'],
             'preferred_channel' => ['sometimes', Rule::in(['whatsapp', 'email', 'both'])],
             'student_code' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'referral_code' => ['sometimes', 'nullable', 'string', 'max:40'],
             'account_settings' => ['sometimes', 'array'],
             'terms_accepted' => ['required', 'accepted'],
             'cf_turnstile_response' => ['sometimes', 'nullable', 'string'],

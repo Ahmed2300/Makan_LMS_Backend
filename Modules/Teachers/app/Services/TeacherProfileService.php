@@ -21,14 +21,14 @@ class TeacherProfileService
         private readonly ApprovalQueueContract $approvals,
     ) {}
 
-    public function listPublicDirectory(array $filters)
+    public function listPublicDirectory(array $filters, array $exclusivity = [])
     {
-        return $this->teachers->paginatePublicVisible($filters);
+        return $this->teachers->paginatePublicVisible($filters, exclusivity: $exclusivity);
     }
 
-    public function showPublicTeacher(string $identifier): ?Teacher
+    public function showPublicTeacher(string $identifier, array $exclusivity = []): ?Teacher
     {
-        return $this->teachers->findPublicVisibleByIdentifier($identifier);
+        return $this->teachers->findPublicVisibleByIdentifier($identifier, $exclusivity);
     }
 
     public function listSubjects()
