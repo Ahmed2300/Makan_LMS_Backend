@@ -14,14 +14,14 @@ use Modules\Admin\Models\AuditLog;
 use Modules\Auth\Models\Admin;
 use Modules\Shared\Contracts\AuditLoggerContract;
 use Modules\Shared\Http\Controllers\BaseApiController;
-use Modules\Shared\Services\ImgbbUploadService;
+use Modules\Shared\Services\CloudflareR2UploadService;
 use Modules\Shared\Support\IdentityNormalizer;
 use RuntimeException;
 
 class AdminProfileController extends BaseApiController
 {
     public function __construct(
-        private readonly ImgbbUploadService $imgbb,
+        private readonly CloudflareR2UploadService $r2,
         private readonly AuditLoggerContract $auditLogger,
     ) {}
 
@@ -29,7 +29,7 @@ class AdminProfileController extends BaseApiController
     {
         /** @var Admin $admin */
         $admin = $request->user();
-    
+
         $recentLogs = AuditLog::query()
             ->where('actor_id', $admin->id)
             ->orderByDesc('created_at')
@@ -131,9 +131,10 @@ class AdminProfileController extends BaseApiController
         $admin = $request->user();
 
         try {
-            $uploaded = $this->imgbb->upload(
+            $uploaded = $this->r2->upload(
                 $request->file('file'),
-                'admin-avatar-'.$admin->id
+                'admin-avatar-'.$admin->id,
+                'admins/avatars'
             );
 
             $admin->update(['avatar_url' => $uploaded['url']]);
@@ -163,9 +164,10 @@ class AdminProfileController extends BaseApiController
         $admin = $request->user();
 
         try {
-            $uploaded = $this->imgbb->upload(
+            $uploaded = $this->r2->upload(
                 $request->file('file'),
-                'admin-cover-'.$admin->id
+                'admin-cover-'.$admin->id,
+                'admins/covers'
             );
 
             $admin->update(['cover_url' => $uploaded['url']]);
